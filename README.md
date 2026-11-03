@@ -199,8 +199,8 @@ El código QR conecta los activos físicos con la blockchain mediante la cámara
 
 ## 9. Stack Tecnológico
 
-* **Smart Contracts:** Solidity v0.8.x, OpenZeppelin Contracts, Hardhat/Foundry.
-* **Red Blockchain:** Hardhat Network Local / Sepolia Testnet.
-* **Frontend Web/Móvil:** React.js / Next.js (Progressive Web App), TailwindCSS.
-* **Librerías Web3:** Ethers.js / Viem / Wagmi.
+* **Smart Contracts:** Solidity v0.8.x, OpenZeppelin Contracts.
+* **Red Blockchain:** Sepolia Testnet.
+* **Frontend Web/Móvil:** React.js / Next.js.
+* **Librerías Web3:** Ethers.js.
 * **Lectura QR:** HTML5-QRCode para escaneo vía cámara del celular.
