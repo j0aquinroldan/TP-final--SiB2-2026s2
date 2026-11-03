@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energía comunitaria</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 760px; margin: 0 auto; padding: 1rem; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  nav a { margin-right: 1rem; }
+  section { border: 1px solid #8884; border-radius: 8px; padding: .75rem 1rem; margin: 1rem 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: .4rem; text-align: left; border-bottom: 1px solid #8884; }
+  input { width: 7rem; margin-right: .4rem; }
+  button { cursor: pointer; }
+  #status { min-height: 1.5rem; font-size: .9rem; }
+</style>
+</head>
+<body>
+  <header><h1>Energía comunitaria</h1><button id="connect">Conectar MetaMask</button></header>
+  <nav id="nav"></nav>
+  <p id="status"></p>
+  <main id="view"></main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
