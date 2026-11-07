@@ -1,91 +1,288 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
-import { getSigner, getProvider, getUserAddress } from "../wallet.js";
 import { ABI, ADDRESSES } from "../contracts.js";
 
-const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
+const simulationKey = (account) => `energy-meter-${account.toLowerCase()}`;
+const defaultSimulation = () => ({
+  active: true,
+  productionRate: 2.4,
+  consumptionRate: 1.1,
+  generated: 0,
+  consumed: 0,
+  samples: Array.from({ length: 12 }, () => ({ generation: 0, consumption: 0 })),
+  updatedAt: Date.now(),
+});
 
-export async function render(root) {
-  const { EnergyToken: token, EnergyMarket: market } = state.contracts;
-  const me = state.account;
+let simulation = null;
+let simulationAccount = null;
+let simulationTimer = null;
+let dashboardView = "meter";
 
-  // El verificador se lee del token: sigue funcionando después de setVerifier()
-  const verifier = new ethers.Contract(await token.verifier(), ABI.Verifier, state.signer);
-  const [bal, certified, count] = await Promise.all([
-    token.balanceOf(me), verifier.isCertified(me), market.nextListingId(),
-  ]);
-  const all = await Promise.all([...Array(Number(count)).keys()].map((i) => market.listings(i)));
-  const listings = all
-    .map((l, id) => ({ id, seller: l.seller, amount: l.amount, price: l.pricePerKwh }))
-    .filter((l) => l.amount > 0n);
+function loadSimulation(account) {
+  if (simulationAccount === account && simulation) return;
+  simulationAccount = account;
+  try {
+    simulation = JSON.parse(localStorage.getItem(simulationKey(account))) || defaultSimulation();
+  } catch (error) {
+    console.error("No se pudo cargar la simulación del medidor:", error);
+    simulation = defaultSimulation();
+  }
+}
 
-  const rows = listings.map((l) => `<tr>
-    <td>#${l.id}</td><td>${short(l.seller)}</td><td>${l.amount}</td><td>${formatEther(l.price)} ETH</td>
-    <td>${l.seller.toLowerCase() === me.toLowerCase()
-      ? `<button data-cancel="${l.id}">Cancelar</button>`
-      : `<input type="number" min="1" max="${l.amount}" value="${l.amount}" id="q${l.id}"><button data-buy="${l.id}">Comprar</button>`}</td>
-  </tr>`).join("");
+function saveSimulation() {
+  localStorage.setItem(simulationKey(simulationAccount), JSON.stringify(simulation));
+}
 
-  // Evaluamos si el usuario es productor certificado para mostrar las secciones de producción/venta
-  const isProducerCertified = certified; // TEST se puede poner como false para simular que sos solo consumidor
+function tickSimulation() {
+  if (!simulation || !simulation.active) return;
+  const elapsedHours = Math.max(0.01, (Date.now() - simulation.updatedAt) / 3600000);
+  const generation = simulation.productionRate * elapsedHours;
+  const consumption = simulation.consumptionRate * elapsedHours;
+  simulation.generated += generation;
+  simulation.consumed += consumption;
+  simulation.samples.push({ generation, consumption });
+  simulation.samples = simulation.samples.slice(-12);
+  simulation.updatedAt = Date.now();
+  saveSimulation();
+}
 
-  root.innerHTML = `
+function updateMeter(root) {
+  const current = simulation.samples[simulation.samples.length - 1] || { generation: 0, consumption: 0 };
+  const net = simulation.generated - simulation.consumed;
+  const setText = (selector, value) => {
+    const element = root.querySelector(selector);
+    if (element) element.textContent = value;
+  };
+  setText("[data-meter-status]", simulation.active ? "Simulación activa" : "Simulación pausada");
+  setText("[data-generated]", `${simulation.generated.toFixed(2)} kWh`);
+  setText("[data-consumed]", `${simulation.consumed.toFixed(2)} kWh`);
+  setText("[data-net]", `${net >= 0 ? "+" : ""}${net.toFixed(2)} kWh`);
+  setText("[data-live-generation]", `${(current.generation * 60).toFixed(2)} kWh/h`);
+  setText("[data-live-consumption]", `${(current.consumption * 60).toFixed(2)} kWh/h`);
+  const max = Math.max(...simulation.samples.flatMap((sample) => [sample.generation, sample.consumption]), 0.01);
+  const chart = root.querySelector("[data-meter-chart]");
+  if (chart) {
+    chart.innerHTML = simulation.samples.map((sample) => `
+      <div class="bar-group" title="Generación: ${sample.generation.toFixed(2)} kWh | Consumo: ${sample.consumption.toFixed(2)} kWh">
+        <div class="bar generation" style="height:${Math.max(2, sample.generation / max * 100)}%"></div>
+        <div class="bar consumption" style="height:${Math.max(2, sample.consumption / max * 100)}%"></div>
+      </div>`).join("");
+  }
+}
+
+function updateUsage(root) {
+  const consumed = simulation.consumed;
+  const tokenized = Math.floor(consumed);
+  const pending = consumed - tokenized;
+  const setText = (selector, value) => {
+    const element = root.querySelector(selector);
+    if (element) element.textContent = value;
+  };
+  setText("[data-usage-consumed]", `${consumed.toFixed(2)} kWh`);
+  setText("[data-usage-tokenized]", `${tokenized} kWh`);
+  setText("[data-usage-pending]", `${pending.toFixed(2)} kWh`);
+}
+
+function renderTokenView(root, balance) {
+  const tokenBalance = Number(balance);
+  root.querySelector("[data-dashboard-content]").innerHTML = `
+    <section>
+      <p class="eyebrow">Lectura on-chain</p>
+      <div class="dashboard-grid">
+        <div class="metric"><span>EnergyTokens disponibles</span><strong>${tokenBalance} kWh</strong></div>
+        <div class="metric"><span>Unidad del token</span><strong>1 kWh</strong></div>
+        <div class="metric"><span>Origen de lectura</span><strong>Blockchain</strong></div>
+      </div>
+    </section>
+    <section>
+      <div class="meter-layout">
+        <div>
+          <p class="eyebrow">Saldo tokenizado</p>
+          <div class="meter-ring"><div><strong>${tokenBalance}</strong><small>EnergyTokens</small></div></div>
+        </div>
+        <div>
+          <h3>Qué representa este saldo</h3>
+          <p>Cada EnergyToken equivale actualmente a 1 kWh disponible para consumir o intercambiar.</p>
+          <p class="token-note">Esta lectura consulta directamente <code>balanceOf(wallet)</code>. No depende de la simulación ni de los datos guardados en este navegador.</p>
+        </div>
+      </div>
+    </section>`;
+}
+
+function renderUsageView(root, balance) {
+  updateUsage(root);
+  root.querySelector("[data-dashboard-content]").innerHTML = `
+    <section>
+      <p class="eyebrow">Uso de energía</p>
+      <div class="dashboard-grid">
+        <div class="metric"><span>Consumo medido</span><strong data-usage-consumed>0 kWh</strong></div>
+        <div class="metric"><span>Equivalente entero</span><strong data-usage-tokenized>0 kWh</strong></div>
+        <div class="metric"><span>Fracción pendiente</span><strong data-usage-pending>0 kWh</strong></div>
+        <div class="metric"><span>EnergyTokens reales</span><strong>${balance} kWh</strong></div>
+      </div>
+    </section>
+    <section>
+      <h3>Conversión entre uso y EnergyTokens</h3>
+      <p>El medidor puede registrar decimales, pero el contrato actual solo puede representar kWh enteros porque <code>decimals()</code> devuelve 0.</p>
+      <p class="token-note">Ejemplo: un consumo de 2.40 kWh equivale a 2 EnergyTokens y deja 0.40 kWh pendientes. Esa fracción no se puede quemar ni transferir como token con el contrato actual. El saldo de EnergyTokens reales se consulta on-chain en la pestaña correspondiente.</p>
+    </section>`;
+  updateUsage(root);
+}
+
+function renderDashboard(root, balance, certified, listingCount) {
+  root.querySelector("[data-dashboard]").innerHTML = `
+    <section>
+      <p class="eyebrow">Resumen energético</p>
+      <div class="dashboard-grid">
+        <div class="metric"><span>EnergyTokens on-chain</span><strong>${balance} kWh</strong></div>
+        <div class="metric"><span>Generación simulada</span><strong data-generated>0 kWh</strong></div>
+        <div class="metric"><span>Consumo simulado</span><strong data-consumed>0 kWh</strong></div>
+        <div class="metric"><span>Balance del medidor</span><strong data-net>0 kWh</strong></div>
+        <div class="metric"><span>Ofertas activas</span><strong>${listingCount}</strong></div>
+      </div>
+    </section>
+    <div class="dashboard-tabs" role="tablist">
+      <button data-dashboard-tab="meter" class="${dashboardView === "meter" ? "active" : ""}">Medidor simulado</button>
+      <button data-dashboard-tab="tokens" class="${dashboardView === "tokens" ? "active" : ""}">EnergyTokens</button>
+      <button data-dashboard-tab="usage" class="${dashboardView === "usage" ? "active" : ""}">Uso de energía</button>
+    </div>
+    <div data-dashboard-content></div>
+    <section data-meter-panel>
+      <div class="meter-layout">
+        <div>
+          <p class="eyebrow">Medidor virtual</p>
+          <div class="meter-ring"><div><strong data-meter-status>Simulación activa</strong><small>Lectura local</small></div></div>
+          <div class="meter-controls">
+            <label>Producción <input data-production-rate type="number" min="0" step="0.1" value="${simulation.productionRate}"> kW</label>
+            <label>Consumo <input data-consumption-rate type="number" min="0" step="0.1" value="${simulation.consumptionRate}"> kW</label>
+            <button data-toggle-meter>${simulation.active ? "Pausar" : "Reanudar"}</button>
+            <button data-reset-meter>Reiniciar</button>
+          </div>
+          <p class="legend"><span>Producción actual: <b data-live-generation>0 kWh/h</b></span><span>Consumo actual: <b data-live-consumption>0 kWh/h</b></span></p>
+        </div>
+        <div>
+          <h3>Últimas lecturas</h3>
+          <div class="chart" data-meter-chart></div>
+          <p class="legend"><span><i style="background:#19a974"></i>Generación</span><span><i style="background:#f59e0b"></i>Consumo</span></p>
+        </div>
+      </div>
+      <p class="legend">La simulación es local y no acuña tokens ni ejecuta transacciones en la blockchain.</p>
+    </section>
     <section>
       <h2>Mi cuenta</h2>
-      <p><b>${bal}</b> kWh · ${certified ? "Productor certificado ✔" : "Consumidor (No certificado para producir)"}</p>
-    </section>
+      <p><b>${balance}</b> kWh disponibles · ${certified ? "Productor certificado ✔" : "Consumidor (no certificado para producir)"}</p>
+    </section>`;
 
-    ${isProducerCertified ? `
-    <section>
-      <h2>Producir</h2>
+  const meterPanel = root.querySelector("[data-meter-panel]");
+  const content = root.querySelector("[data-dashboard-content]");
+  content.appendChild(meterPanel);
+  root.querySelectorAll("[data-dashboard-tab]").forEach((button) => {
+    button.onclick = () => {
+      dashboardView = button.dataset.dashboardTab;
+      renderDashboard(root, balance, certified, listingCount);
+    };
+  });
+  if (dashboardView === "tokens") {
+    renderTokenView(root, balance);
+  } else if (dashboardView === "usage") {
+    renderUsageView(root, balance);
+  } else {
+    updateMeter(root);
+  }
+  const productionRate = root.querySelector("[data-production-rate]");
+  if (!productionRate) return;
+  productionRate.onchange = (event) => {
+    simulation.productionRate = Math.max(0, Number(event.target.value) || 0);
+    saveSimulation();
+  };
+  root.querySelector("[data-consumption-rate]").onchange = (event) => {
+    simulation.consumptionRate = Math.max(0, Number(event.target.value) || 0);
+    saveSimulation();
+  };
+  root.querySelector("[data-toggle-meter]").onclick = () => {
+    simulation.active = !simulation.active;
+    simulation.updatedAt = Date.now();
+    saveSimulation();
+    renderDashboard(root, balance, certified, listingCount);
+  };
+  root.querySelector("[data-reset-meter]").onclick = () => {
+    simulation = defaultSimulation();
+    saveSimulation();
+    renderDashboard(root, balance, certified, listingCount);
+  };
+}
+
+export async function render(root) {
+  const { EnergyToken: token, EnergyMarket: market } = window.state.contracts;
+  const me = window.state.account;
+  loadSimulation(me);
+  const verifier = new ethers.Contract(await token.verifier(), ABI.Verifier, window.state.signer);
+  const [balance, certified, count] = await Promise.all([
+    token.balanceOf(me), verifier.isCertified(me), market.nextListingId(),
+  ]);
+  const all = await Promise.all([...Array(Number(count)).keys()].map((id) => market.listings(id)));
+  const listings = all
+    .map((listing, id) => ({ id, seller: listing.seller, amount: listing.amount, price: listing.pricePerKwh }))
+    .filter((listing) => listing.amount > 0n);
+  const rows = listings.map((listing) => `<tr>
+    <td>#${listing.id}</td><td>${short(listing.seller)}</td><td>${listing.amount}</td><td>${ethers.formatEther(listing.price)} ETH</td>
+    <td>${listing.seller.toLowerCase() === me.toLowerCase()
+      ? `<button data-cancel="${listing.id}">Cancelar</button>`
+      : `<input type="number" min="1" max="${listing.amount}" value="${listing.amount}" id="q${listing.id}"><button data-buy="${listing.id}">Comprar</button>`}</td>
+  </tr>`).join("");
+
+  root.innerHTML = `<div data-dashboard></div>
+    ${certified ? `<section><h2>Producir y vender</h2>
       <input id="mintAmt" type="number" min="1" placeholder="kWh"><button id="mint">Acuñar</button>
-    </section>
-    <section>
-      <h2>Vender</h2>
       <input id="sellAmt" type="number" min="1" placeholder="kWh">
       <input id="sellPrice" type="text" placeholder="ETH por kWh"><button id="sell">Publicar oferta</button>
-    </section>
-    ` : ''}
-
-    <section>
-      <h2>Consumir (quemar kWh)</h2>
+    </section>` : ""}
+    <section><h2>Consumir</h2>
       <input id="burnAmt" type="number" min="1" placeholder="kWh"><button id="burn">Quemar</button>
     </section>
-
-    <section>
-      <h2>Ofertas activas</h2>
+    <section><h2>Ofertas activas</h2>
       ${rows ? `<table><tr><th>ID</th><th>Vendedor</th><th>kWh</th><th>Precio/kWh</th><th></th></tr>${rows}</table>` : "<p>No hay ofertas.</p>"}
     </section>`;
 
+  renderDashboard(root, balance, certified, listings.length);
+  if (simulationTimer) clearInterval(simulationTimer);
+  simulationTimer = setInterval(() => {
+    tickSimulation();
+    if (dashboardView === "meter") updateMeter(root);
+    if (dashboardView === "usage") updateUsage(root);
+  }, 3000);
+
   const done = () => render(root);
-  const num = (sel) => BigInt(root.querySelector(sel).value || 0);
+  const amount = (selector) => BigInt(root.querySelector(selector).value || 0);
+  const send = (transaction) => sendTx(transaction, done);
+  const mint = root.querySelector("#mint");
+  if (mint) mint.onclick = () => send(() => token.mint(amount("#mintAmt")));
+  root.querySelector("#burn").onclick = () => send(() => token.burn(amount("#burnAmt")));
+  const sell = root.querySelector("#sell");
+  if (sell) sell.onclick = () => send(async () => {
+    const quantity = amount("#sellAmt");
+    const price = ethers.parseEther(root.querySelector("#sellPrice").value || "0");
+    if ((await token.allowance(me, ADDRESSES.EnergyMarket)) < quantity) await (await token.approve(ADDRESSES.EnergyMarket, quantity)).wait();
+    return market.createListing(quantity, price);
+  });
+  root.querySelectorAll("[data-buy]").forEach((button) => button.onclick = () => send(() => {
+    const listing = listings.find((item) => item.id === Number(button.dataset.buy));
+    const quantity = amount(`#q${listing.id}`);
+    return market.buy(listing.id, quantity, { value: quantity * listing.price });
+  }));
+  root.querySelectorAll("[data-cancel]").forEach((button) => button.onclick = () => send(() => market.cancelListing(button.dataset.cancel)));
+}
 
-  // Los listeners de producción y venta solo se asignan si el elemento existe en el DOM
-  const mintBtn = root.querySelector("#mint");
-  if (mintBtn) {
-    mintBtn.onclick = () => sendTx(() => token.mint(num("#mintAmt")), done);
+async function sendTx(createTransaction, done) {
+  const status = document.getElementById("status");
+  try {
+    if (status) status.textContent = "Procesando transacción...";
+    const transaction = await createTransaction();
+    await transaction.wait();
+    if (status) status.textContent = "Transacción confirmada.";
+    await done();
+  } catch (error) {
+    console.error("Error en la transacción:", error);
+    if (status) status.textContent = error?.reason || "La transacción no pudo completarse.";
   }
-
-  const burnBtn = root.querySelector("#burn");
-  if (burnBtn) {
-    burnBtn.onclick = () => sendTx(() => token.burn(num("#burnAmt")), done);
-  }
-
-  const sellBtn = root.querySelector("#sell");
-  if (sellBtn) {
-    sellBtn.onclick = () => sendTx(async () => {
-      const amount = num("#sellAmt");
-      const price = parseEther(root.querySelector("#sellPrice").value || "0");
-      if ((await token.allowance(me, ADDRESSES.EnergyMarket)) < amount)
-        await (await token.approve(ADDRESSES.EnergyMarket, amount)).wait();
-      return market.createListing(amount, price);
-    }, done);
-  }
-
-  root.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => sendTx(() => {
-    const l = listings.find((x) => x.id === Number(b.dataset.buy));
-    const qty = num("#q" + l.id);
-    return market.buy(l.id, qty, { value: qty * l.price });
-  }, done)));
-  root.querySelectorAll("[data-cancel]").forEach((b) =>
-    (b.onclick = () => sendTx(() => market.cancelListing(b.dataset.cancel), done)));
 }
