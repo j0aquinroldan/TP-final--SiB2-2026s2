@@ -84,14 +84,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                         "function burn(uint256) external",
                         "function allowance(address,address) view returns (uint256)",
                         "function approve(address,uint256) external"
-                    ], provider),
+                    ], signer),
                     EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, [
                         "function nextListingId() view returns (uint256)",
                         "function listings(uint256) view returns (address seller, uint256 amount, uint256 pricePerKwh)",
                         "function createListing(uint256 amount, uint256 pricePerKwh) external",
                         "function buy(uint256 listingId, uint256 amount) external payable",
                         "function cancelListing(uint256 listingId) external"
-                    ], provider)
+                    ], signer)
                 }
             };
 
