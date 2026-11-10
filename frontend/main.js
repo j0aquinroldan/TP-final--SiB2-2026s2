@@ -1,7 +1,7 @@
 import { connectWallet, disconnectWallet, getUserAddress } from "./wallet.js";
-import { getCurrentUserRole, registerAsConsumer } from "./modules/roles.js";
+import { getCurrentUserRole, registerAsConsumer, certifyProducer } from "./modules/roles.js";
 import { render as renderEnergyModule } from "./modules/energy.js";
-import { ADDRESSES } from "./contracts.js";
+import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -29,6 +29,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (btnRegisterConsumer) {
         btnRegisterConsumer.addEventListener("click", async () => {
             await registerAsConsumer();
+        });
+    }
+
+    // Formulario del inspector: sin preventDefault el submit recarga la página
+    const formCertify = document.getElementById("form-certify-producer");
+    if (formCertify) {
+        formCertify.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const input = document.getElementById("producer-address-input");
+            const ok = await certifyProducer(input.value.trim());
+            if (ok) input.value = "";
         });
     }
 
@@ -73,25 +84,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             const provider = new ethers.BrowserProvider(window.ethereum);
             const signer = await provider.getSigner();
 
+            // Los ABIs viven en contracts.js (única fuente de verdad)
             window.state = {
                 account: address,
                 signer: signer,
                 contracts: {
-                    EnergyToken: new ethers.Contract(ADDRESSES.EnergyToken, [
-                        "function balanceOf(address) view returns (uint256)",
-                        "function verifier() view returns (address)",
-                        "function mint(uint256) external",
-                        "function burn(uint256) external",
-                        "function allowance(address,address) view returns (uint256)",
-                        "function approve(address,uint256) external"
-                    ], signer),
-                    EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, [
-                        "function nextListingId() view returns (uint256)",
-                        "function listings(uint256) view returns (address seller, uint256 amount, uint256 pricePerKwh)",
-                        "function createListing(uint256 amount, uint256 pricePerKwh) external",
-                        "function buy(uint256 listingId, uint256 amount) external payable",
-                        "function cancelListing(uint256 listingId) external"
-                    ], signer)
+                    EnergyToken: new ethers.Contract(ADDRESSES.EnergyToken, ABI.EnergyToken, signer),
+                    EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, ABI.EnergyMarket, signer),
+                    SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer)
                 }
             };
 
