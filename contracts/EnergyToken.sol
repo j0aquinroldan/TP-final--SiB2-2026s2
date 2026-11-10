@@ -7,12 +7,16 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IVerifier} from "./interfaces/IVerifier.sol";
 
 /// @title EnergyToken (kWh)
-/// @notice 1 token = 1 kWh (0 decimales). Solo productores certificados pueden acuñar.
-/// @dev El owner (hoy el deployer, luego el DAO) puede cambiar el verificador.
+/// @notice 1 token = 1 kWh (0 decimales). Solo el contrato generador puede acuñar,
+///         y únicamente para productores certificados.
+/// @dev El owner (hoy el deployer, luego el DAO) puede cambiar el verificador y
+///      fijar el generador una única vez.
 contract EnergyToken is ERC20, ERC20Burnable, Ownable {
     IVerifier public verifier;
+    address public generator;
 
     event VerifierUpdated(address indexed oldVerifier, address indexed newVerifier);
+    event GeneratorSet(address indexed generator);
     event EnergyMinted(address indexed producer, uint256 amount);
 
     constructor(address verifier_) ERC20("Energy Token", "kWh") Ownable(msg.sender) {
@@ -28,12 +32,21 @@ contract EnergyToken is ERC20, ERC20Burnable, Ownable {
         _setVerifier(newVerifier);
     }
 
-    /// @notice El productor certificado acuña kWh para sí mismo.
-    function mint(uint256 amount) external {
+    /// @notice Fija el contrato generador autorizado a acuñar. Solo se puede llamar una vez.
+    function setGenerator(address generator_) external onlyOwner {
+        require(generator == address(0), "Generator already set");
+        require(generator_ != address(0), "Generator is zero address");
+        generator = generator_;
+        emit GeneratorSet(generator_);
+    }
+
+    /// @notice Acuña kWh a un productor certificado. Solo lo puede llamar el generador.
+    function mint(address to, uint256 amount) external {
+        require(msg.sender == generator, "Only generator");
         require(amount > 0, "Amount is zero");
-        require(verifier.isCertified(msg.sender), "Producer not certified");
-        _mint(msg.sender, amount);
-        emit EnergyMinted(msg.sender, amount);
+        require(verifier.isCertified(to), "Producer not certified");
+        _mint(to, amount);
+        emit EnergyMinted(to, amount);
     }
 
     function _setVerifier(address newVerifier) internal {

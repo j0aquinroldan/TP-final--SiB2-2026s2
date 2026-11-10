@@ -52,4 +52,9 @@ contract CommunityAccessManager is AccessControl {
         _grantRole(PRODUCER_ROLE, producerWallet);
         emit CertifiedProducer(producerWallet, msg.sender);
     }
+
+    // 4. Interfaz de verificación: permite usar este contrato como `verifier` de EnergyToken
+    function isCertified(address account) external view returns (bool) {
+        return hasRole(PRODUCER_ROLE, account);
+    }
 }
