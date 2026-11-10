@@ -1,0 +1,41 @@
+import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
+import { getSigner, getUserAddress } from "../wallet.js";
+import { ADDRESSES, ACCESS_MANAGER_ABI } from "../contracts.js";
+
+export async function getCurrentUserRole() {
+    const address = getUserAddress();
+    if (!address) return { isConsumer: false, isProducer: false, isInspector: false };
+
+    try {
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const accessManager = new ethers.Contract(ADDRESSES.AccessManager, ACCESS_MANAGER_ABI, provider);
+
+        const consumerRoleHash = await accessManager.CONSUMER_ROLE();
+        const producerRoleHash = await accessManager.PRODUCER_ROLE();
+        const inspectorRoleHash = await accessManager.INSPECTOR_ROLE();
+
+        const isConsumer = await accessManager.hasRole(consumerRoleHash, address);
+        const isProducer = await accessManager.hasRole(producerRoleHash, address);
+        const isInspector = await accessManager.hasRole(inspectorRoleHash, address);
+
+        return { isConsumer, isProducer, isInspector };
+    } catch (error) {
+        console.error("Error al consultar roles:", error);
+        return { isConsumer: false, isProducer: false, isInspector: false };
+    }
+}
+export async function registerAsConsumer() {
+    try {
+        const signer = await getSigner();
+        const accessManager = new ethers.Contract(ADDRESSES.AccessManager, ACCESS_MANAGER_ABI, signer);
+
+        const tx = await accessManager.registerAsConsumer();
+        console.log("Transacción de registro enviada:", tx.hash);
+        await tx.wait();
+        alert("¡Te has registrado exitosamente como Consumidor!");
+        window.location.reload();
+    } catch (error) {
+        console.error("Error al registrarse como consumidor:", error);
+        alert("Hubo un error al registrarse. Revisa la consola.");
+    }
+}

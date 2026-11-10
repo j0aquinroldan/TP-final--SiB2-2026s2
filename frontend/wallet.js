@@ -1,41 +1,56 @@
-import { BrowserProvider, Contract, formatEther, parseEther } from "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
-import { CONFIG, ADDRESSES, ABI } from "./contracts.js";
+import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 
-export { Contract, formatEther, parseEther };
-export const state = { account: null, signer: null, contracts: {} };
+let provider = null;
+let signer = null;
+let userAddress = null;
 
-export const setStatus = (msg) => (document.getElementById("status").textContent = msg);
+export async function connectWallet() {
+    if (typeof window.ethereum === "undefined") {
+        alert("Por favor, instala MetaMask para usar esta DApp.");
+        return null;
+    }
 
-export async function connect() {
-  if (!window.ethereum) throw new Error("Instalá MetaMask");
-  if (Object.values(ADDRESSES).some((a) => /^0x0+$/.test(a)))
-    throw new Error("Pegá las direcciones desplegadas en contracts.js");
+    try {
+        provider = new ethers.BrowserProvider(window.ethereum);
+        const accounts = await provider.send("eth_requestAccounts", []);
+        signer = await provider.getSigner();
+        userAddress = accounts[0];
 
-  let provider = new BrowserProvider(window.ethereum);
-  await provider.send("eth_requestAccounts", []);
-  if (Number((await provider.getNetwork()).chainId) !== CONFIG.chainId) {
-    await provider.send("wallet_switchEthereumChain", [{ chainId: "0x" + CONFIG.chainId.toString(16) }]);
-    provider = new BrowserProvider(window.ethereum);
-  }
-  state.signer = await provider.getSigner();
-  state.account = await state.signer.getAddress();
-  for (const name of ["EnergyToken", "EnergyMarket"])
-    state.contracts[name] = new Contract(ADDRESSES[name], ABI[name], state.signer);
+        window.ethereum.on("accountsChanged", (newAccounts) => {
+            if (newAccounts.length === 0) {
+                disconnectWallet();
+            } else {
+                userAddress = newAccounts[0];
+                window.location.reload();
+            }
+        });
 
-  window.ethereum.on?.("accountsChanged", () => location.reload());
-  window.ethereum.on?.("chainChanged", () => location.reload());
+        return { provider, signer, userAddress };
+    } catch (error) {
+        console.error("Error al conectar la wallet:", error);
+        return null;
+    }
 }
 
-// Envía una transacción, espera confirmación, muestra el estado y refresca la vista.
-export async function sendTx(fn, onDone) {
-  try {
-    setStatus("Confirmá en MetaMask…");
-    const tx = await fn();
-    setStatus("Esperando confirmación…");
-    await tx.wait();
-    setStatus("✔ Listo");
-    await onDone?.();
-  } catch (e) {
-    setStatus("✖ " + (e.reason || e.shortMessage || e.message));
-  }
+export function disconnectWallet() {
+    provider = null;
+    signer = null;
+    userAddress = null;
+    window.location.reload();
+}
+
+export function getSigner() {
+    if (!signer) throw new Error("Wallet no conectada.");
+    return signer;
+}
+
+export function getProvider() {
+    if (!provider && window.ethereum) {
+        provider = new ethers.BrowserProvider(window.ethereum);
+    }
+    return provider;
+}
+
+export function getUserAddress() {
+    return userAddress;
 }

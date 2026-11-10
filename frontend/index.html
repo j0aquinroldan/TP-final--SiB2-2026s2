@@ -1,27 +1,93 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Energía comunitaria</title>
-<style>
-  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-  body { max-width: 760px; margin: 0 auto; padding: 1rem; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-  nav a { margin-right: 1rem; }
-  section { border: 1px solid #8884; border-radius: 8px; padding: .75rem 1rem; margin: 1rem 0; }
-  table { width: 100%; border-collapse: collapse; }
-  td, th { padding: .4rem; text-align: left; border-bottom: 1px solid #8884; }
-  input { width: 7rem; margin-right: .4rem; }
-  button { cursor: pointer; }
-  #status { min-height: 1.5rem; font-size: .9rem; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Energía comunitaria</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f4f7fb; }
+    body { max-width: 1180px; margin: 0 auto; padding: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: .25rem; }
+    nav a { margin-right: 1rem; }
+    section { background: #fff; border: 1px solid #dfe6f0; box-shadow: 0 8px 24px #1720330b; border-radius: 14px; padding: 1rem 1.25rem; margin: 1rem 0; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { padding: .65rem .4rem; text-align: left; border-bottom: 1px solid #e8edf4; }
+    input { width: 7rem; margin-right: .4rem; padding: .5rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { cursor: pointer; border: 0; border-radius: 7px; padding: .55rem .8rem; background: #1769aa; color: white; }
+    button:hover { background: #125487; }
+    #status { min-height: 1.5rem; font-size: .9rem; color: #1769aa; }
+    .wallet-bar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+    .eyebrow { color: #1769aa; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; }
+    .metric { background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: .9rem; }
+    .metric strong { display: block; font-size: 1.45rem; margin-top: .3rem; }
+    .meter-layout { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(300px, 1.2fr); gap: 1.5rem; align-items: center; }
+    .meter-ring { width: 170px; height: 170px; margin: .5rem auto; border: 14px solid #d9e8f4; border-top-color: #19a974; border-right-color: #1769aa; border-radius: 50%; display: grid; place-items: center; text-align: center; }
+    .meter-ring strong { display: block; font-size: 1.8rem; }
+    .meter-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .meter-controls label { display: flex; align-items: center; gap: .4rem; }
+    .meter-controls input { width: 90px; }
+    .chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: .35rem; height: 150px; align-items: end; border-bottom: 1px solid #cbd5e1; padding-top: 1rem; }
+    .bar-group { height: 100%; display: flex; align-items: end; gap: 2px; }
+    .bar { width: 50%; min-height: 2px; border-radius: 3px 3px 0 0; }
+    .bar.generation { background: #19a974; }
+    .bar.consumption { background: #f59e0b; }
+    .legend { font-size: .8rem; color: #64748b; margin-top: .5rem; }
+    .legend span { margin-right: 1rem; }
+    .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+    .dashboard-tabs { display: flex; gap: .5rem; border-bottom: 1px solid #e6edf5; padding-bottom: .75rem; margin-bottom: 1rem; }
+    .dashboard-tabs button { background: #e8f1f8; color: #1769aa; }
+    .dashboard-tabs button.active { background: #1769aa; color: #fff; }
+    .token-note { border-left: 3px solid #f59e0b; padding-left: .75rem; color: #64748b; }
+    @media (max-width: 700px) { body { padding: .8rem; } .meter-layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
+  </style>
 </head>
 <body>
-  <header><h1>Energía comunitaria</h1><button id="connect">Conectar MetaMask</button></header>
-  <nav id="nav"></nav>
+  <header>
+    <div><h1>Energía comunitaria</h1><p class="eyebrow">Dashboard de energía local</p></div>
+    <nav id="nav"></nav>
+  </header>
+
+  <!-- 1. Barra Superior de Conexión de Wallet -->
+  <div id="wallet-section" class="wallet-bar">
+    <button id="btn-connect">Conectar MetaMask</button>
+    <span id="wallet-address"></span>
+    <button id="btn-disconnect" style="display: none;">Cerrar Sesión</button>
+  </div>
+
   <p id="status"></p>
-  <main id="view"></main>
+
+  <!-- 2. Sección de Onboarding SSI (Aparece únicamente si NO es Consumidor) -->
+  <div id="onboarding-section" style="display: none;">
+    <section>
+      <h3>¡Bienvenido a Energía Comunitaria!</h3>
+      <p>Para operar en el barrio y obtener tu acceso a voto, registrate como vecino:</p>
+      <button id="btn-register-consumer">Registrarse como Vecino Consumidor</button>
+    </section>
+  </div>
+
+  <!-- 3. Panel de Energía y Mercado P2P (Aparece una vez validado el rol de Consumidor) -->
+  <div id="energy-market-section" style="display: none;">
+    <h2>Mercado P2P y Gestión de Energía</h2>
+    <!-- Contenedor donde energy.js dibuja las tarjetas (Mi cuenta, Producir, Consumir, Vender, Ofertas) -->
+    <main id="view"></main>
+  </div>
+
+  <!-- 4. Panel del Inspector Técnico (Aparece únicamente si tiene el INSPECTOR_ROLE) -->
+  <div id="inspector-section" style="display: none;">
+    <section style="border-color: #0af;">
+      <h3>Módulo de Auditoría y Certificación (Inspector)</h3>
+      <p>Como Inspector Técnico matriculado, podés certificar el hardware de los prosumidores en campo.</p>
+      <form id="form-certify-producer">
+        <label>Wallet del Prosumidor:</label>
+        <input type="text" id="producer-address-input" placeholder="0x..." style="width: 15rem;" />
+        <button type="submit">Certificar Productor (On-Chain)</button>
+      </form>
+    </section>
+  </div>
+
   <script type="module" src="main.js"></script>
 </body>
 </html>
