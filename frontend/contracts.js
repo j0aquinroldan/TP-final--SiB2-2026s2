@@ -2,10 +2,11 @@
 export const CONFIG = { chainId: 11155111 }; // 11155111 = Sepolia
 
 export const ADDRESSES = {
-  Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",
-  EnergyToken:  "0x71A1E0264a65caCeea5498998F037C3A175129eA",
-  EnergyMarket: "0xdf0fA6F825e78ee3c73cFd3D4325EAf815638766",
-  AccessManager: "0x953ffab65921e2680d7E9A03930cd562720C11FB"
+  Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
+  EnergyToken:  "0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C",
+  EnergyMarket: "0xc9F46FBA814F919e3E5cbe9502f57dc7926aeb49",
+  AccessManager: "0x1143d28aa49FE0E95c4326B3a19E940c9DA5eC5f",
+  SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -14,7 +15,6 @@ export const ABI = {
     "function balanceOf(address) view returns (uint256)",
     "function allowance(address,address) view returns (uint256)",
     "function verifier() view returns (address)",
-    "function mint(uint256)",
     "function burn(uint256)",
     "function approve(address,uint256) returns (bool)",
   ],
@@ -39,5 +39,13 @@ export const ACCESS_MANAGER_ABI = [
     "function assignInspector(address account) external",
     "function isCertifiedProducer(address account) view returns (bool)",
     "event RegisteredConsumer(address indexed account)",
-    "event CertifiedProducer(address indexed producer, address indexed inspector)"
+    "event CertifiedProducer(address indexed producer, address indexed inspector)",
+    "function isCertified(address account) external view returns (bool)"
   ];
+
+export const SOLAR_GENERATOR_ABI = [
+    "function claimEnergy() external",
+    "function pendingEnergy(address producer) external view returns (uint256)",
+      "function lastClaim(address) view returns (uint256)", // opcional, para saber si el reloj ya inició
+
+]

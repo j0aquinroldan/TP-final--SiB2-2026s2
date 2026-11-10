@@ -24,6 +24,7 @@ export async function getCurrentUserRole() {
         return { isConsumer: false, isProducer: false, isInspector: false };
     }
 }
+
 export async function registerAsConsumer() {
     try {
         const signer = await getSigner();
@@ -37,5 +38,28 @@ export async function registerAsConsumer() {
     } catch (error) {
         console.error("Error al registrarse como consumidor:", error);
         alert("Hubo un error al registrarse. Revisa la consola.");
+    }
+}
+
+// El Inspector certifica la wallet de un productor (otorga PRODUCER_ROLE)
+export async function certifyProducer(producerAddress) {
+    if (!ethers.isAddress(producerAddress)) {
+        alert("La dirección ingresada no es válida.");
+        return false;
+    }
+
+    try {
+        const signer = await getSigner();
+        const accessManager = new ethers.Contract(ADDRESSES.AccessManager, ACCESS_MANAGER_ABI, signer);
+
+        const tx = await accessManager.certifyProducer(producerAddress);
+        console.log("Transacción de certificación enviada:", tx.hash);
+        await tx.wait();
+        alert("¡Productor certificado exitosamente!");
+        return true;
+    } catch (error) {
+        console.error("Error al certificar productor:", error);
+        alert(error?.reason || "No se pudo certificar al productor. Revisa la consola.");
+        return false;
     }
 }

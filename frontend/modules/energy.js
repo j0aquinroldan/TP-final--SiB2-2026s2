@@ -212,14 +212,36 @@ function renderDashboard(root, balance, certified, listingCount) {
   };
 }
 
+// Actualiza en vivo la energía acumulada en el generador on-chain
+async function refreshPending(root, generator, account) {
+  try {
+    const value = await generator.pendingEnergy(account);
+    const label = root.querySelector("[data-pending]");
+    if (label) label.textContent = value.toString();
+    const claim = root.querySelector("#claim");
+    if (claim) claim.disabled = value === 0n;
+  } catch (error) {
+    console.error("No se pudo leer la energía acumulada:", error);
+  }
+}
+
 export async function render(root) {
-  const { EnergyToken: token, EnergyMarket: market } = window.state.contracts;
+  const { EnergyToken: token, EnergyMarket: market, SolarGenerator: generator } = window.state.contracts;
   const me = window.state.account;
   loadSimulation(me);
   const verifier = new ethers.Contract(await token.verifier(), ABI.Verifier, window.state.signer);
   const [balance, certified, count] = await Promise.all([
     token.balanceOf(me), verifier.isCertified(me), market.nextListingId(),
   ]);
+
+  // Estado del generador on-chain (solo aplica a productores certificados)
+  let started = false;
+  let pending = 0n;
+  if (certified) {
+    started = (await generator.lastClaim(me)) > 0n;
+    if (started) pending = await generator.pendingEnergy(me);
+  }
+
   const all = await Promise.all([...Array(Number(count)).keys()].map((id) => market.listings(id)));
   const listings = all
     .map((listing, id) => ({ id, seller: listing.seller, amount: listing.amount, price: listing.pricePerKwh }))
@@ -233,9 +255,14 @@ export async function render(root) {
 
   root.innerHTML = `<div data-dashboard></div>
     ${certified ? `<section><h2>Producir y vender</h2>
-      <input id="mintAmt" type="number" min="1" placeholder="kWh"><button id="mint">Acuñar</button>
-      <input id="sellAmt" type="number" min="1" placeholder="kWh">
-      <input id="sellPrice" type="text" placeholder="ETH por kWh"><button id="sell">Publicar oferta</button>
+      <p>${started
+        ? `Generación solar simulada: <b data-pending>${pending}</b> kWh acumulados para reclamar.`
+        : "Tu panel todavía no empezó a generar. Iniciá la generación para comenzar a acumular kWh."}</p>
+      <button id="claim" ${started && pending === 0n ? "disabled" : ""}>${started ? "Reclamar energía" : "Iniciar generación"}</button>
+      <div style="margin-top: .75rem;">
+        <input id="sellAmt" type="number" min="1" placeholder="kWh">
+        <input id="sellPrice" type="text" placeholder="ETH por kWh"><button id="sell">Publicar oferta</button>
+      </div>
     </section>` : ""}
     <section><h2>Consumir</h2>
       <input id="burnAmt" type="number" min="1" placeholder="kWh"><button id="burn">Quemar</button>
@@ -250,13 +277,14 @@ export async function render(root) {
     tickSimulation();
     if (dashboardView === "meter") updateMeter(root);
     if (dashboardView === "usage") updateUsage(root);
+    if (certified && started) refreshPending(root, generator, me);
   }, 3000);
 
   const done = () => render(root);
   const amount = (selector) => BigInt(root.querySelector(selector).value || 0);
   const send = (transaction) => sendTx(transaction, done);
-  const mint = root.querySelector("#mint");
-  if (mint) mint.onclick = () => send(() => token.mint(amount("#mintAmt")));
+  const claim = root.querySelector("#claim");
+  if (claim) claim.onclick = () => send(() => generator.claimEnergy());
   root.querySelector("#burn").onclick = () => send(() => token.burn(amount("#burnAmt")));
   const sell = root.querySelector("#sell");
   if (sell) sell.onclick = () => send(async () => {
