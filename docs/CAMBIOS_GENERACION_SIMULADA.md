@@ -43,14 +43,16 @@ Sin cambios de código, pero **hay que redeployarlo** (ver sección 4).
 ## 3. Orden de deploy
 
 1. `CommunityAccessManager(walletDeployer)`: la wallet del deployer actúa como DAO provisorio, porque el constructor exige una dirección.
-2. `EnergyToken(accessManager)`
-3. `SolarGenerationMock(token)`
-4. `token.setGenerator(generator)`
-5. `EnergyMarket(token)`
+2. `QRVerificationNode(accessManager)`
+3. `accessManager.setQrVerifier(qrNode)`
+4. `EnergyToken(qrNode)`
+5. `SolarGenerationMock(token)`
+6. `token.setGenerator(generator)`
+7. `EnergyMarket(token)`
 
 Después, con la wallet del DAO provisorio:
 - `accessManager.assignInspector(inspector)`
-- el inspector llama `accessManager.certifyProducer(productor)`
+- el inspector llama `qrNode.certifyDevice(productor, deviceHash)`, usando el hash de 32 bytes contenido en el QR
 - el productor llama `generator.claimEnergy()` (inicia el reloj) y luego de unos segundos `claimEnergy()` de nuevo.
 
 ## 4. Cómo conectarlo
@@ -58,6 +60,7 @@ Después, con la wallet del DAO provisorio:
 **Contratos**
 - El token cambia de dirección (se redeploya por el cambio de `mint`), y `EnergyMarket` guarda el token como `immutable`, por lo que también se redeploya.
 - El AccessManager también se redeploya: no es upgradeable, así que los roles no se migran. Hay que reasignar inspectores y volver a registrar consumidores.
+- `QRVerificationNode` almacena `deviceHash` y la wallet del productor, pero no el identificador plano del dispositivo. Esta primera versión permite un dispositivo por productor.
 
 **Frontend**
 - Actualizar las direcciones de AccessManager, EnergyToken y EnergyMarket, y agregar la de `SolarGenerationMock`.
@@ -75,7 +78,7 @@ Después, con la wallet del DAO provisorio:
 |---|---|---|
 | Generación simulada, no real | Los kWh no corresponden a energía física; es de confianza | Reemplazar el generador por lecturas firmadas de un medidor (EIP-712) |
 | Misma tasa para todos | Un inspector podría certificar varias wallets propias y multiplicar la generación | Capacidad por productor fijada al certificar (junto con el QR) |
-| `certifyProducer` no registra dispositivo | No hay id, clave pública ni capacidad asociados al productor | Etapa del QR (ID + clave pública) |
+| Un hash no es cifrado | Un identificador corto o predecible puede descubrirse por fuerza bruta | Usar IDs con suficiente entropía y agregar un secreto/sal si se requiere privacidad fuerte |
 | Sin revocación de productores | Un productor certificado lo es para siempre | Agregar `revokeProducer` (inspector o DAO) |
 | `owner` del token es el deployer | Esa wallet puede cambiar el verifier por uno que certifique a cualquiera: admin central de facto | Transferir ownership al DAO cuando exista |
 | DAO provisorio = wallet del deployer | Esa wallet puede asignar inspectores y cambiar la dirección del DAO | Llamar `setDaoContract(dao)` cuando el DAO esté listo |
@@ -90,7 +93,7 @@ Después, con la wallet del DAO provisorio:
    - `accessManager.setDaoContract(dao)` desde la wallet provisoria.
    - `token.transferOwnership(dao)`.
    - **Requisito:** el DAO debe poder ejecutar llamadas arbitrarias aprobadas por votación, como `token.setVerifier(...)`. Si no puede y se transfiere el ownership, queda trabado y no se podrá pasar al QR sin redeployar el token.
-2. **Etapa QR.** Crear `QRVerificationNode` (ID + clave pública del dispositivo) y apuntar el token a él con `token.setVerifier(qrNode)`. El generador no necesita cambios.
+2. **Etapa QR.** Implementada con `QRVerificationNode`; el token apunta a él con `token.setVerifier(qrNode)` y el generador no necesita cambios.
 3. **Capacidad por productor** (opcional, junto con el QR): que el inspector la fije al certificar y que el generador la use en lugar de la tasa global.
 4. **Revocación de productores** (opcional).
 5. **Consumo:** verificar que el flujo de consumo siga quemando tokens (`ERC20Burnable`), para que el balance de energía cierre.

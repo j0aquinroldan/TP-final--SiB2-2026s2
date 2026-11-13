@@ -41,6 +41,8 @@
     .dashboard-tabs button { background: #e8f1f8; color: #1769aa; }
     .dashboard-tabs button.active { background: #1769aa; color: #fff; }
     .token-note { border-left: 3px solid #f59e0b; padding-left: .75rem; color: #64748b; }
+    #qr-reader { max-width: 420px; margin: .75rem 0; }
+    #qr-reader video { border-radius: 8px; }
     @media (max-width: 700px) { body { padding: .8rem; } .meter-layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
   </style>
 </head>
@@ -83,11 +85,19 @@
       <form id="form-certify-producer">
         <label>Wallet del Prosumidor:</label>
         <input type="text" id="producer-address-input" placeholder="0x..." style="width: 15rem;" />
-        <button type="submit">Certificar Productor (On-Chain)</button>
+        <label>Hash del QR:</label>
+        <input type="text" id="device-hash-input" placeholder="0x... (32 bytes)" style="width: 18rem;" required />
+        <button type="button" id="start-qr-scanner">Escanear QR</button>
+        <button type="button" id="stop-qr-scanner" style="display: none;">Cerrar cámara</button>
+        <div id="qr-reader" hidden></div>
+        <p id="qr-scanner-status" class="legend"></p>
+        <button type="submit">Certificar dispositivo (On-Chain)</button>
       </form>
+      <p class="legend">El QR debe contener un <code>deviceHash</code> hexadecimal de 32 bytes. El identificador original no se guarda en la blockchain.</p>
     </section>
   </div>
 
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script type="module" src="main.js"></script>
 </body>
 </html>

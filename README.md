@@ -141,7 +141,7 @@ El código QR conecta los activos físicos con la blockchain mediante la cámara
     [ Dispositivo Físico ]
  (Medidor / Herramienta / Batería)
             │
-            │ QR pegado con ID + Public Key
+            │ QR pegado con deviceHash (bytes32)
             ▼
   [ App Móvil (Cámara Inspector / Vecino) ]
             │
@@ -149,15 +149,19 @@ El código QR conecta los activos físicos con la blockchain mediante la cámara
             ▼
 [ Smart Contract: QRVerificationNode ]
             │
-            │ Asigna estado: IsCertified = true
+            │ Registra deviceHash y asigna IsCertified = true
             ▼
   [ Habilitado para Operar / Prestamo ]
 ```
 
 ### Casos de Uso QR:
-1. **Auditoría de Inversores/Medidores:** El Inspector escanea el QR del panel solar para certificar el hardware antes de permitir la acuñación de $kWh$.
+1. **Auditoría de Inversores/Medidores:** El Inspector escanea el QR del panel solar y firma `certifyDevice(producer, deviceHash)` para certificar el hardware antes de permitir la acuñación de $kWh$. El contrato almacena solo el hash, no el identificador original.
 2. **Préstamo de Herramientas:** El vecino escanea el QR pegado a una herramienta comunitaria para registrar el retiro y devolución en el contrato `SharedAssetNFT`.
 3. **Pagos P2P Presenciales:** Escaneo directo entre celulares para transferir `EnergyTokens` o `CommunityCredits` cara a cara.
+
+### Flujo móvil actual
+
+El inspector puede abrir la DApp desde el navegador interno de MetaMask Mobile. La DApp solicita acceso a la cámara mediante `html5-qrcode`, lee el `deviceHash` y luego envía `certifyDevice` usando el proveedor inyectado por MetaMask. La transacción se confirma en MetaMask. El sitio debe servirse mediante HTTPS para que el navegador permita utilizar la cámara.
 
 ---
 
