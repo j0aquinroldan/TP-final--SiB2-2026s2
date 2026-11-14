@@ -1,6 +1,8 @@
 import { connectWallet, disconnectWallet, getUserAddress } from "./wallet.js";
 import { getCurrentUserRole, registerAsConsumer, certifyProducer } from "./modules/roles.js";
 import { render as renderEnergyModule } from "./modules/energy.js";
+import { initDAOModule } from "./modules/dao.js";
+import { initCertificatesModule } from "./modules/certificates.js";
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 
@@ -11,6 +13,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnRegisterConsumer = document.getElementById("btn-register-consumer");
     const energySection = document.getElementById("energy-market-section");
     const inspectorSection = document.getElementById("inspector-section");
+    const voteSection = document.getElementById("vote-section");
+    const certificatesSection = document.getElementById("certificates-section");
     const viewContainer = document.getElementById("view");
 
     await refreshUserInterface();
@@ -29,6 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (btnRegisterConsumer) {
         btnRegisterConsumer.addEventListener("click", async () => {
             await registerAsConsumer();
+            await refreshUserInterface(); // Refresca la UI al registrarse exitosamente
         });
     }
 
@@ -70,11 +75,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (onboardingSection) onboardingSection.style.display = "block";
             if (energySection) energySection.style.display = "none";
             if (inspectorSection) inspectorSection.style.display = "none";
+            if (voteSection) voteSection.style.display = "none";
+            if (certificatesSection) certificatesSection.style.display = "none";
             if (viewContainer) viewContainer.innerHTML = "";
         } else {
-            // Es consumidor -> Muestra el mercado P2P
+            // Es consumidor -> Muestra el mercado P2P, DAO y los Certificados ecológicos
             if (onboardingSection) onboardingSection.style.display = "none";
             if (energySection) energySection.style.display = "block";
+            if (voteSection) voteSection.style.display = "block";
+            if (certificatesSection) certificatesSection.style.display = "block";
 
             // Si es Inspector, mostramos su módulo de certificación
             if (inspectorSection) {
@@ -91,7 +100,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 contracts: {
                     EnergyToken: new ethers.Contract(ADDRESSES.EnergyToken, ABI.EnergyToken, signer),
                     EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, ABI.EnergyMarket, signer),
-                    SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer)
+                    SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer),
+                    CommunityDAO: new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer),
+                    GreenCertificate: new ethers.Contract(ADDRESSES.GreenCertificate, ABI.GreenCertificate, signer)
                 }
             };
 
@@ -101,6 +112,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                 } catch (err) {
                     console.error("Error al renderizar energía:", err);
                 }
+            }
+
+            // Inicializar los módulos nuevos pasando provider, signer o state
+            try {
+                await initDAOModule(window.state);
+                await initCertificatesModule(window.state);
+            } catch (err) {
+                console.error("Error al inicializar DAO o Certificados:", err);
             }
         }
     }
