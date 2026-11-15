@@ -16,6 +16,7 @@ contract CommunityAccessManager is AccessControl {
     event CertifiedProducer(address indexed producer, address indexed inspector);
     event DaoContractUpdated(address indexed oldDao, address indexed newDao);
     event QrVerifierUpdated(address indexed oldVerifier, address indexed newVerifier);
+    event RevokedProducer(address indexed producer, address indexed inspector);
 
     modifier onlyDAO() {
         require(msg.sender == daoContract, "Acceso denegado: Solo la DAO puede ejecutar esto");
@@ -65,5 +66,23 @@ contract CommunityAccessManager is AccessControl {
     // 4. Interfaz de verificación: permite usar este contrato como `verifier` de EnergyToken
     function isCertified(address account) external view returns (bool) {
         return hasRole(PRODUCER_ROLE, account);
+    }
+
+    /**
+    * @notice Revoca el rol de productor a una cuenta. Solo puede ser llamado por un inspector.
+    * La cuenta queda como consumidor.
+    */
+    function revokeProducer(address producerWallet) external onlyRole(INSPECTOR_ROLE) {
+        require(hasRole(PRODUCER_ROLE, producerWallet), "La cuenta no es productor");
+
+        _revokeRole(PRODUCER_ROLE, producerWallet);
+
+        // La cuenta pasa a ser consumidor (si no lo era ya)
+        if (!hasRole(CONSUMER_ROLE, producerWallet)) {
+            _grantRole(CONSUMER_ROLE, producerWallet);
+            emit RegisteredConsumer(producerWallet);
+        }
+
+        emit RevokedProducer(producerWallet, msg.sender);
     }
 }

@@ -49,7 +49,9 @@ export const ACCESS_MANAGER_ABI = [
     "function isCertifiedProducer(address account) view returns (bool)",
     "event RegisteredConsumer(address indexed account)",
     "event CertifiedProducer(address indexed producer, address indexed inspector)",
-    "function isCertified(address account) external view returns (bool)"
+    "function isCertified(address account) external view returns (bool)",
+    "event RevokedProducer(address indexed producer, address indexed inspector)",
+    "function revokeProducer(address producerWallet) external onlyRole(INSPECTOR_ROLE)"
   ];
 
 export const SOLAR_GENERATOR_ABI = [
