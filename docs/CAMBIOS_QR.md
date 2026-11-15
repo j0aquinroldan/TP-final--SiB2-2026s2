@@ -3,24 +3,27 @@
 ## Qué se agrega
 
 - Nuevo contrato `QRVerificationNode`.
-- El QR contiene únicamente un `deviceHash` (`bytes32`).
-- El identificador original del dispositivo no se guarda en la blockchain.
-- Un inspector puede asociar un `deviceHash` con la wallet de un productor.
+- El QR contiene un payload JSON versionado con `meterId` y `producer`.
+- La DApp deriva un `deviceHash` (`bytes32`) con
+  `keccak256(abi.encodePacked(producer, meterId))`.
+- Un inspector puede asociar el `meterId` con la wallet del productor.
 - En esta primera versión, cada productor puede tener un solo dispositivo.
 - El nodo QR verifica que quien certifique tenga `INSPECTOR_ROLE`.
 - Al certificar el dispositivo, se asigna `PRODUCER_ROLE` al productor.
 - `EnergyToken` puede usar `QRVerificationNode` como su `verifier`.
 - La DApp permite escanear el QR usando la cámara del celular.
+- La DApp permite generar el QR del medidor desde el panel de energía.
+- Una wallet certificada como productor no puede generar un segundo medidor.
 - El inspector puede abrir la DApp desde el navegador interno de MetaMask Mobile.
 - MetaMask firma la transacción de certificación.
-- El ingreso manual del `deviceHash` queda disponible como alternativa.
+- El payload completo puede ingresarse manualmente como alternativa al escaneo.
 
 ## Flujo actual
 
 1. El inspector conecta su wallet en MetaMask Mobile.
 2. Abre la sección de certificación.
 3. Escanea el QR del dispositivo.
-4. Ingresa la wallet del productor.
+4. La DApp extrae `producer` y `meterId`, y deriva el `deviceHash`.
 5. La DApp ejecuta `certifyDevice(producer, deviceHash)`.
 6. El contrato verifica el rol del inspector.
 7. El productor queda certificado para generar `EnergyToken`.

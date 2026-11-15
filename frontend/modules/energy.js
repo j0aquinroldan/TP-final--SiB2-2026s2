@@ -1,5 +1,6 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { ABI, ADDRESSES } from "../contracts.js";
+import { createMeterQrPayload } from "./qr.js";
 
 const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 const simulationKey = (account) => `energy-meter-${account.toLowerCase()}`;
@@ -212,6 +213,45 @@ function renderDashboard(root, balance, certified, listingCount) {
   };
 }
 
+function renderMeterQr(root, account) {
+  const section = document.createElement("section");
+  section.innerHTML = `
+    <h2>QR del medidor</h2>
+    <p>Generá un QR con el identificador de este medidor y la wallet del productor.</p>
+    <div class="meter-controls">
+      <label>ID del medidor <input data-meter-id type="text" maxlength="64" value="MED-${account.slice(2, 8).toUpperCase()}"></label>
+      <button data-generate-meter-qr>Generar QR</button>
+    </div>
+    <div data-meter-qr hidden></div>
+    <p data-meter-qr-payload class="legend"></p>`;
+  root.appendChild(section);
+
+  const meterIdInput = section.querySelector("[data-meter-id]");
+  const qrContainer = section.querySelector("[data-meter-qr]");
+  const payloadLabel = section.querySelector("[data-meter-qr-payload]");
+  section.querySelector("[data-generate-meter-qr]").onclick = () => {
+    const meterId = meterIdInput.value.trim();
+    if (!meterId) {
+      payloadLabel.textContent = "Ingresá un ID de medidor.";
+      return;
+    }
+    if (!window.QRCode) {
+      payloadLabel.textContent = "No se pudo cargar el generador QR.";
+      return;
+    }
+    const payload = createMeterQrPayload(account, meterId);
+    qrContainer.innerHTML = "";
+    new window.QRCode(qrContainer, {
+      text: payload,
+      width: 220,
+      height: 220,
+      correctLevel: window.QRCode.CorrectLevel.M,
+    });
+    qrContainer.hidden = false;
+    payloadLabel.textContent = `QR listo para ${meterId}. Wallet: ${account}`;
+  };
+}
+
 // Actualiza en vivo la energía acumulada en el generador on-chain
 async function refreshPending(root, generator, account) {
   try {
@@ -272,6 +312,7 @@ export async function render(root) {
     </section>`;
 
   renderDashboard(root, balance, certified, listings.length);
+  if (!certified) renderMeterQr(root, me);
   if (simulationTimer) clearInterval(simulationTimer);
   simulationTimer = setInterval(() => {
     tickSimulation();

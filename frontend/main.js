@@ -43,12 +43,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (formCertify) {
         formCertify.addEventListener("submit", async (event) => {
             event.preventDefault();
-            const input = document.getElementById("producer-address-input");
-            const hashInput = document.getElementById("device-hash-input");
-            const ok = await certifyProducer(input.value.trim(), hashInput.value.trim());
+            const qrInput = document.getElementById("device-qr-input");
+            const ok = await certifyProducer(qrInput.value.trim());
             if (ok) {
-                input.value = "";
-                hashInput.value = "";
+                qrInput.value = "";
             }
         });
     }
@@ -96,8 +94,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     async function handleDeviceQr(decodedText) {
         if (qrScanHandled) return;
         qrScanHandled = true;
-        const hashInput = document.getElementById("device-hash-input");
-        hashInput.value = decodedText.trim();
+        const qrInput = document.getElementById("device-qr-input");
+        qrInput.value = decodedText.trim();
         await stopDeviceQrScanner("QR leído. Verificá la wallet y confirmá la certificación.");
     }
 

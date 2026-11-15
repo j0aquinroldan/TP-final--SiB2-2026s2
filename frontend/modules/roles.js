@@ -1,6 +1,7 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { getSigner, getUserAddress } from "../wallet.js";
-import { ADDRESSES, ACCESS_MANAGER_ABI } from "../contracts.js";
+import { ADDRESSES, ABI, ACCESS_MANAGER_ABI } from "../contracts.js";
+import { parseMeterQrPayload } from "./qr.js";
 
 export async function getCurrentUserRole() {
     const address = getUserAddress();
@@ -43,14 +44,13 @@ export async function registerAsConsumer() {
     }
 }
 
-// El Inspector vincula la wallet con el hash del dispositivo leído del QR.
-export async function certifyProducer(producerAddress, deviceHash) {
-    if (!ethers.isAddress(producerAddress)) {
-        alert("La dirección ingresada no es válida.");
-        return false;
-    }
-    if (!ethers.isHexString(deviceHash, 32) || deviceHash === ethers.ZeroHash) {
-        alert("El QR debe contener un hash hexadecimal de 32 bytes.");
+// El Inspector vincula la wallet y el identificador del medidor leídos del QR.
+export async function certifyProducer(qrPayload) {
+    let meter;
+    try {
+        meter = parseMeterQrPayload(qrPayload);
+    } catch (error) {
+        alert(error.message);
         return false;
     }
 
@@ -65,10 +65,10 @@ export async function certifyProducer(producerAddress, deviceHash) {
             signer
         );
 
-        const tx = await qrNode.certifyDevice(producerAddress, deviceHash);
+        const tx = await qrNode.certifyDevice(meter.producer, meter.deviceHash);
         console.log("Transacción de certificación enviada:", tx.hash);
         await tx.wait();
-        alert("¡Dispositivo QR y productor certificados exitosamente!");
+        alert(`¡Medidor ${meter.meterId} y productor certificados exitosamente!`);
         return true;
     } catch (error) {
         console.error("Error al certificar productor:", error);
