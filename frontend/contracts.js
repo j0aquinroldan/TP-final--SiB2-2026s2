@@ -58,12 +58,24 @@ export const ABI = {
     "function safeTransferFrom(address from, address to, uint256 tokenId, bytes data)",
   ],
   CommunityDAO: [
+    // Getter inmutable
+    "function accessManager() view returns (address)",
+
+    // Getters públicos automáticos de variables de estado y mapeos
+    "function proposalCount() view returns (uint256)",
+    "function proposals(uint256) view returns (uint256 id, address proposer, string description, uint256 voteCount, uint256 deadline, bool executed, bool canceled)",
+    "function VOTING_DURATION() view returns (uint256)",
+    "function MIN_QUORUM() view returns (uint256)",
+
+    // Funciones principales de la DAO
     "function createProposal(string description) returns (uint256)",
     "function vote(uint256 proposalId)",
     "function executeProposal(uint256 proposalId)",
     "function cancelProposal(uint256 proposalId)",
+
+    // Funciones de ayuda (helpers) para el frontend
     "function hasMemberVoted(uint256 proposalId, address member) view returns (bool)",
-    "function getState(uint256 proposalId) view returns (string)",
+    "function getState(uint256 proposalId) view returns (string)"
   ],
   QRVerificationNode: [
     "function accessManager() view returns (address)",
