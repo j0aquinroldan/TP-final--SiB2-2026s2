@@ -63,6 +63,13 @@ contract CommunityAccessManager is AccessControl {
         emit CertifiedProducer(producerWallet, inspector);
     }
 
+    function revokeProducerFromQr(address producerWallet) external {
+        require(msg.sender == qrVerifier, "Only QR verifier");
+        if (hasRole(PRODUCER_ROLE, producerWallet)) {
+            _revokeRole(PRODUCER_ROLE, producerWallet);
+        }
+    }
+
     // 4. Interfaz de verificación: permite usar este contrato como `verifier` de EnergyToken
     function isCertified(address account) external view returns (bool) {
         return hasRole(PRODUCER_ROLE, account);

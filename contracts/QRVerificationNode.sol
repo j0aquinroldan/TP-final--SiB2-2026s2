@@ -7,6 +7,7 @@ interface ICommunityAccessManager {
     function INSPECTOR_ROLE() external view returns (bytes32);
     function hasRole(bytes32 role, address account) external view returns (bool);
     function certifyProducerFromQr(address producer, address inspector) external;
+    function revokeProducerFromQr(address producer) external;
 }
 
 /// @title QRVerificationNode
@@ -53,6 +54,16 @@ contract QRVerificationNode is IVerifier {
 
         accessManager.certifyProducerFromQr(producer, msg.sender);
         emit DeviceCertified(deviceHash, producer, msg.sender);
+    }
+
+    function revokeDevice() external {
+        bytes32 deviceHash = deviceOf[msg.sender];
+        if (deviceHash != bytes32(0)) {
+            delete devices[deviceHash];
+            delete deviceOf[msg.sender];
+        }
+        _certified[msg.sender] = false;
+        accessManager.revokeProducerFromQr(msg.sender);
     }
 
     function isCertified(address account) external view returns (bool) {

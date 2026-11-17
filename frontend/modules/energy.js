@@ -1,6 +1,7 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { ABI, ADDRESSES } from "../contracts.js";
 import { createMeterQrPayload } from "./qr.js";
+import { revokeProducer } from "./roles.js";
 
 const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 const simulationKey = (account) => `energy-meter-${account.toLowerCase()}`;
@@ -307,6 +308,10 @@ export async function render(root) {
     <section><h2>Consumir</h2>
       <input id="burnAmt" type="number" min="1" placeholder="kWh"><button id="burn">Quemar</button>
     </section>
+    ${certified ? `<section><h2>Salir del rol de productor</h2>
+      <p>Se revocará el rol y se liberará el medidor para una futura certificación.</p>
+      <button id="revoke-producer">Dejar de ser productor</button>
+    </section>` : ""}
     <section><h2>Ofertas activas</h2>
       ${rows ? `<table><tr><th>ID</th><th>Vendedor</th><th>kWh</th><th>Precio/kWh</th><th></th></tr>${rows}</table>` : "<p>No hay ofertas.</p>"}
     </section>`;
@@ -327,6 +332,14 @@ export async function render(root) {
   const claim = root.querySelector("#claim");
   if (claim) claim.onclick = () => send(() => generator.claimEnergy());
   root.querySelector("#burn").onclick = () => send(() => token.burn(amount("#burnAmt")));
+  const revokeButton = root.querySelector("#revoke-producer");
+  if (revokeButton) {
+    revokeButton.onclick = async () => {
+      if (window.confirm("¿Querés dejar de ser productor y liberar tu medidor?")) {
+        await revokeProducer();
+      }
+    };
+  }
   const sell = root.querySelector("#sell");
   if (sell) sell.onclick = () => send(async () => {
     const quantity = amount("#sellAmt");

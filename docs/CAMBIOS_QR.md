@@ -14,6 +14,8 @@
 - La DApp permite escanear el QR usando la cámara del celular.
 - La DApp permite generar el QR del medidor desde el panel de energía.
 - Una wallet certificada como productor no puede generar un segundo medidor.
+- Un productor puede revocar su certificación y liberar su medidor para una nueva certificación.
+- La revocación también limpia un `PRODUCER_ROLE` huérfano aunque el medidor ya no figure en el nodo QR.
 - El inspector puede abrir la DApp desde el navegador interno de MetaMask Mobile.
 - MetaMask firma la transacción de certificación.
 - El payload completo puede ingresarse manualmente como alternativa al escaneo.
@@ -36,7 +38,6 @@ La DApp debe publicarse mediante HTTPS para poder acceder a la cámara.
 - QR para pagos P2P.
 - Uso de WalletConnect.
 - Múltiples dispositivos por productor.
-- Revocación de dispositivos o productores.
 - Firma del fabricante o mediciones reales del dispositivo.
 - Integración con medidores físicos.
 - DAO completa para administrar inspectores.

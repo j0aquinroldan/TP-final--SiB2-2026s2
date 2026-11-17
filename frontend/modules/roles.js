@@ -76,3 +76,26 @@ export async function certifyProducer(qrPayload) {
         return false;
     }
 }
+
+export async function revokeProducer() {
+    try {
+        if (!ADDRESSES.QRVerificationNode) {
+            throw new Error("Falta configurar la dirección de QRVerificationNode.");
+        }
+        const signer = await getSigner();
+        const qrNode = new ethers.Contract(
+            ADDRESSES.QRVerificationNode,
+            ABI.QRVerificationNode,
+            signer
+        );
+        const tx = await qrNode.revokeDevice();
+        await tx.wait();
+        alert("Dejaste de ser productor y el medidor quedó liberado.");
+        window.location.reload();
+        return true;
+    } catch (error) {
+        console.error("Error al revocar el productor:", error);
+        alert(error?.reason || "No se pudo dejar el rol de productor.");
+        return false;
+    }
+}
