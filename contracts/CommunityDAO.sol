@@ -24,8 +24,8 @@ contract CommunityDAO {
     mapping(uint256 => Proposal) public proposals;
     uint256 public proposalCount;
 
-    uint256 public constant VOTING_DURATION = 3 days;
-    uint256 public constant MIN_QUORUM = 3;
+    uint256 public constant VOTING_DURATION = 2 minutes;
+    uint256 public constant MIN_QUORUM = 2;
 
     event ProposalCreated(uint256 indexed proposalId, address indexed proposer, string description, uint256 deadline);
     event Voted(uint256 indexed proposalId, address indexed voter);

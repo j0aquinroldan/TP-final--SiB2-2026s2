@@ -66,7 +66,7 @@ export async function initDAOModule(state) {
                     <div style="border: 1px solid #ddd; padding: 15px; border-radius: 6px; background: #fff;">
                         <h4 style="margin-top: 0;">Propuesta #${p.id}: ${p.description}</h4>
                         <p style="margin: 4px 0;"><strong>Creador:</strong> <small>${p.proposer}</small></p>
-                        <p style="margin: 4px 0;"><strong>Votos Base:</strong> ${p.voteCount} / 3 (Quórum mínimo)</p>
+                        <p style="margin: 4px 0;"><strong>Votos Base:</strong> ${p.voteCount} / 2 (Quórum mínimo)</p>
                         <p style="margin: 4px 0;"><strong>Cierre de votación:</strong> ${deadlineDate}</p>
                         <p style="margin: 4px 0;"><small>Estado: <strong>${statusBadge}</strong></small></p>
                         
