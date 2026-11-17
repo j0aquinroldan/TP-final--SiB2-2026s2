@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+// Interfaz adaptada al AccessControl de tu CommunityAccessManager
+interface ICommunityAccessManager {
+    function hasRole(bytes32 role, address account) external view returns (bool);
+    function CONSUMER_ROLE() external view returns (bytes32);
+}
+
+contract CommunityDAO {
+    ICommunityAccessManager public immutable accessManager;
+
+    struct Proposal {
+        uint256 id;
+        address proposer;
+        string description;
+        uint256 voteCount;
+        uint256 deadline;
+        bool executed;
+        bool canceled;
+        mapping(address => bool) hasVoted;
+    }
+
+    mapping(uint256 => Proposal) public proposals;
+    uint256 public proposalCount;
+
+    uint256 public constant VOTING_DURATION = 3 days;
+    uint256 public constant MIN_QUORUM = 3;
+
+    event ProposalCreated(uint256 indexed proposalId, address indexed proposer, string description, uint256 deadline);
+    event Voted(uint256 indexed proposalId, address indexed voter);
+    event ProposalExecuted(uint256 indexed proposalId);
+    event ProposalCanceled(uint256 indexed proposalId);
+
+    // Valida que el usuario tenga el rol de consumidor asignado en el AccessManager
+    modifier onlyMember() {
+        bytes32 consumerRole = accessManager.CONSUMER_ROLE();
+        require(accessManager.hasRole(consumerRole, msg.sender), "CommunityDAO: User is not a registered consumer");
+        _;
+    }
+
+    /// @notice Se pasa la direccion del contrato CommunityAccessManager al desplegar
+    constructor(address accessManager_) {
+        require(accessManager_ != address(0), "CommunityDAO: Invalid access manager address");
+        accessManager = ICommunityAccessManager(accessManager_);
+    }
+
+    /// @notice Crea una propuesta (solo vecinos con rol de consumidor)
+    function createProposal(string calldata description) external onlyMember returns (uint256) {
+        proposalCount++;
+        Proposal storage p = proposals[proposalCount];
+        p.id = proposalCount;
+        p.proposer = msg.sender;
+        p.description = description;
+        p.voteCount = 0;
+        p.deadline = block.timestamp + VOTING_DURATION;
+        p.executed = false;
+        p.canceled = false;
+
+        emit ProposalCreated(proposalCount, msg.sender, description, p.deadline);
+        return proposalCount;
+    }
+
+    /// @notice Emite 1 voto unico por miembro (1 Miembro = 1 Voto Base)
+    function vote(uint256 proposalId) external onlyMember {
+        require(proposalId > 0 && proposalId <= proposalCount, "CommunityDAO: Invalid proposal");
+        Proposal storage p = proposals[proposalId];
+
+        require(block.timestamp < p.deadline, "CommunityDAO: Voting period has ended");
+        require(!p.hasVoted[msg.sender], "CommunityDAO: Member already voted");
+        require(!p.canceled, "CommunityDAO: Proposal was canceled");
+
+        p.hasVoted[msg.sender] = true;
+        p.voteCount += 1;
+
+        emit Voted(proposalId, msg.sender);
+    }
+
+    /// @notice Ejecuta la propuesta si finalizo el plazo y alcanzo el quorum
+    function executeProposal(uint256 proposalId) external {
+        require(proposalId > 0 && proposalId <= proposalCount, "CommunityDAO: Invalid proposal");
+        Proposal storage p = proposals[proposalId];
+
+        require(block.timestamp >= p.deadline, "CommunityDAO: Voting period still active");
+        require(!p.executed, "CommunityDAO: Proposal already executed");
+        require(!p.canceled, "CommunityDAO: Proposal was canceled");
+        require(p.voteCount >= MIN_QUORUM, "CommunityDAO: Did not reach minimum quorum");
+
+        p.executed = true;
+        emit ProposalExecuted(proposalId);
+    }
+
+    /// @notice Permite al creador cancelar su propuesta mientras siga activa
+    function cancelProposal(uint256 proposalId) external {
+        require(proposalId > 0 && proposalId <= proposalCount, "CommunityDAO: Invalid proposal");
+        Proposal storage p = proposals[proposalId];
+
+        require(msg.sender == p.proposer, "CommunityDAO: Only proposer can cancel");
+        require(!p.executed, "CommunityDAO: Cannot cancel executed proposal");
+        require(block.timestamp < p.deadline, "CommunityDAO: Voting period ended");
+
+        p.canceled = true;
+        emit ProposalCanceled(proposalId);
+    }
+
+    /// @notice Helper para verificar desde el frontend si un usuario ya voto
+    function hasMemberVoted(uint256 proposalId, address member) external view returns (bool) {
+        return proposals[proposalId].hasVoted[member];
+    }
+
+    /// @notice Consulta el estado actual de una propuesta para el frontend
+    function getState(uint256 proposalId) external view returns (string memory) {
+        require(proposalId > 0 && proposalId <= proposalCount, "CommunityDAO: Invalid proposal");
+        Proposal storage p = proposals[proposalId];
+
+        if (p.canceled) return "Canceled";
+        if (p.executed) return "Executed";
+        if(block.timestamp < p.deadline) return "Active";
+        if (p.voteCount >= MIN_QUORUM) return "Succeeded";
+        return "Defeated";
+    }
+}

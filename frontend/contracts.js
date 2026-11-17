@@ -8,6 +8,8 @@ export const ADDRESSES = {
   AccessManager: "0x1143d28aa49FE0E95c4326B3a19E940c9DA5eC5f",
   QRVerificationNode: "", // Completar después de desplegar QRVerificationNode.
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
+  CommunityDAO: "0xd7F95D7DD6F532F4f5aee6424104Dd03C7189B24",
+  GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -28,6 +30,41 @@ export const ABI = {
   ],
   // Lo cumplen MockVerifier y QRVerificationNode
   Verifier: ["function isCertified(address) view returns (bool)"],
+  GreenCertificate: [
+    // Función propia del contrato
+    "function claimGreenCertificate(string milestoneDescription)",
+    "function certificates(uint256) view returns (string milestone, uint256 timestamp)",
+
+    // Funciones heredadas de Ownable
+    "function owner() view returns (address)",
+    "function renounceOwnership()",
+    "function transferOwnership(address newOwner)",
+
+    // Funciones heredadas de ERC721Enumerable y ERC721
+    "function balanceOf(address owner) view returns (uint256)",
+    "function ownerOf(uint256 tokenId) view returns (address)",
+    "function tokenOfOwnerByIndex(address owner, uint256 index) view returns (uint256)",
+    "function totalSupply() view returns (uint256)",
+    "function tokenByIndex(uint256 index) view returns (uint256)",
+    "function name() view returns (string)",
+    "function symbol() view returns (string)",
+    "function tokenURI(uint256 tokenId) view returns (string)",
+    "function approve(address to, uint256 tokenId)",
+    "function getApproved(uint256 tokenId) view returns (address)",
+    "function setApprovalForAll(address operator, bool approved)",
+    "function isApprovedForAll(address owner, address operator) view returns (bool)",
+    "function transferFrom(address from, address to, uint256 tokenId)",
+    "function safeTransferFrom(address from, address to, uint256 tokenId)",
+    "function safeTransferFrom(address from, address to, uint256 tokenId, bytes data)",
+  ],
+  CommunityDAO: [
+    "function createProposal(string description) returns (uint256)",
+    "function vote(uint256 proposalId)",
+    "function executeProposal(uint256 proposalId)",
+    "function cancelProposal(uint256 proposalId)",
+    "function hasMemberVoted(uint256 proposalId, address member) view returns (bool)",
+    "function getState(uint256 proposalId) view returns (string)",
+  ],
   QRVerificationNode: [
     "function isCertified(address) view returns (bool)",
     "function certifyDevice(address producer, bytes32 deviceHash)",
