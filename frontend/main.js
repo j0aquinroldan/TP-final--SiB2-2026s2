@@ -16,6 +16,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const voteSection = document.getElementById("vote-section");
     const certificatesSection = document.getElementById("certificates-section");
     const viewContainer = document.getElementById("view");
+    const qrReader = document.getElementById("qr-reader");
+    const startQrScanner = document.getElementById("start-qr-scanner");
+    const stopQrScanner = document.getElementById("stop-qr-scanner");
+    const qrScannerStatus = document.getElementById("qr-scanner-status");
+    let qrScanner = null;
+    let qrScanHandled = false;
 
     await refreshUserInterface();
 
@@ -42,10 +48,84 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (formCertify) {
         formCertify.addEventListener("submit", async (event) => {
             event.preventDefault();
-            const input = document.getElementById("producer-address-input");
-            const ok = await certifyProducer(input.value.trim());
-            if (ok) input.value = "";
+            const qrInput = document.getElementById("device-qr-input");
+            const ok = await certifyProducer(qrInput.value.trim());
+            if (ok) {
+                qrInput.value = "";
+            }
         });
+    }
+
+    if (startQrScanner) {
+        startQrScanner.addEventListener("click", startDeviceQrScanner);
+    }
+
+    if (stopQrScanner) {
+        stopQrScanner.addEventListener("click", () => stopDeviceQrScanner("Cámara cerrada."));
+    }
+
+    async function startDeviceQrScanner() {
+        if (!window.isSecureContext) {
+            setQrScannerStatus("El escaneo requiere abrir la DApp mediante HTTPS.");
+            return;
+        }
+        if (!window.Html5Qrcode) {
+            setQrScannerStatus("No se pudo cargar el lector QR. Revisá la conexión.");
+            return;
+        }
+        if (qrScanner) return;
+
+        qrScanHandled = false;
+        qrReader.hidden = false;
+        startQrScanner.style.display = "none";
+        stopQrScanner.style.display = "inline-block";
+        setQrScannerStatus("Solicitando acceso a la cámara...");
+
+        qrScanner = new window.Html5Qrcode("qr-reader");
+        try {
+            await qrScanner.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                handleDeviceQr,
+                () => {}
+            );
+            setQrScannerStatus("Apuntá la cámara al QR del dispositivo.");
+        } catch (error) {
+            console.error("No se pudo iniciar el lector QR:", error);
+            await stopDeviceQrScanner("No se pudo acceder a la cámara.");
+        }
+    }
+
+    async function handleDeviceQr(decodedText) {
+        if (qrScanHandled) return;
+        qrScanHandled = true;
+        const qrInput = document.getElementById("device-qr-input");
+        qrInput.value = decodedText.trim();
+        await stopDeviceQrScanner("QR leído. Verificá la wallet y confirmá la certificación.");
+    }
+
+    async function stopDeviceQrScanner(statusMessage) {
+        if (qrScanner) {
+            try {
+                await qrScanner.stop();
+            } catch (error) {
+                console.error("No se pudo detener el lector QR:", error);
+            }
+            try {
+                qrScanner.clear();
+            } catch (error) {
+                console.error("No se pudo limpiar el lector QR:", error);
+            }
+            qrScanner = null;
+        }
+        if (qrReader) qrReader.hidden = true;
+        if (startQrScanner) startQrScanner.style.display = "inline-block";
+        if (stopQrScanner) stopQrScanner.style.display = "none";
+        setQrScannerStatus(statusMessage);
+    }
+
+    function setQrScannerStatus(message) {
+        if (qrScannerStatus) qrScannerStatus.textContent = message;
     }
 
     async function refreshUserInterface() {
@@ -100,6 +180,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 contracts: {
                     EnergyToken: new ethers.Contract(ADDRESSES.EnergyToken, ABI.EnergyToken, signer),
                     EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, ABI.EnergyMarket, signer),
+                    QRVerificationNode: ADDRESSES.QRVerificationNode
+                        ? new ethers.Contract(ADDRESSES.QRVerificationNode, ABI.QRVerificationNode, signer)
+                        : null,
                     SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer),
                     CommunityDAO: new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer),
                     GreenCertificate: new ethers.Contract(ADDRESSES.GreenCertificate, ABI.GreenCertificate, signer)

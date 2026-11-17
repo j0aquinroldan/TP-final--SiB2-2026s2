@@ -10,10 +10,13 @@ contract CommunityAccessManager is AccessControl {
 
     // Dirección del contrato DAO autorizado
     address public daoContract;
+    address public qrVerifier;
 
     event RegisteredConsumer(address indexed account);
     event CertifiedProducer(address indexed producer, address indexed inspector);
     event DaoContractUpdated(address indexed oldDao, address indexed newDao);
+    event QrVerifierUpdated(address indexed oldVerifier, address indexed newVerifier);
+    event RevokedProducer(address indexed producer, address indexed inspector);
 
     modifier onlyDAO() {
         require(msg.sender == daoContract, "Acceso denegado: Solo la DAO puede ejecutar esto");
@@ -34,6 +37,12 @@ contract CommunityAccessManager is AccessControl {
         daoContract = _newDaoContract;
     }
 
+    function setQrVerifier(address newVerifier) external onlyDAO {
+        require(newVerifier != address(0), "QR verifier is zero address");
+        emit QrVerifierUpdated(qrVerifier, newVerifier);
+        qrVerifier = newVerifier;
+    }
+
     // 1. Onboarding Autónomo del Consumidor (Lo hace el propio usuario)
     function registerAsConsumer() external {
         require(!hasRole(CONSUMER_ROLE, msg.sender), "Ya estas registrado como consumidor");
@@ -46,15 +55,34 @@ contract CommunityAccessManager is AccessControl {
         _grantRole(INSPECTOR_ROLE, account);
     }
 
-    // 3. El Inspector valida el QR en campo y otorga el rol de Productor
-    function certifyProducer(address producerWallet) external {
-        require(hasRole(INSPECTOR_ROLE, msg.sender), "No posees el rol de Inspector Tecnico");
+    // 3. El nodo QR valida el dispositivo y sincroniza el rol de Productor
+    function certifyProducerFromQr(address producerWallet, address inspector) external {
+        require(msg.sender == qrVerifier, "Only QR verifier");
+        require(hasRole(INSPECTOR_ROLE, inspector), "Inspector role required");
         _grantRole(PRODUCER_ROLE, producerWallet);
-        emit CertifiedProducer(producerWallet, msg.sender);
+        emit CertifiedProducer(producerWallet, inspector);
     }
 
     // 4. Interfaz de verificación: permite usar este contrato como `verifier` de EnergyToken
     function isCertified(address account) external view returns (bool) {
         return hasRole(PRODUCER_ROLE, account);
+    }
+
+    /**
+    * @notice Revoca el rol de productor a una cuenta. Solo puede ser llamado por un inspector.
+    * La cuenta queda como consumidor.
+    */
+    function revokeProducer(address producerWallet) external onlyRole(INSPECTOR_ROLE) {
+        require(hasRole(PRODUCER_ROLE, producerWallet), "La cuenta no es productor");
+
+        _revokeRole(PRODUCER_ROLE, producerWallet);
+
+        // La cuenta pasa a ser consumidor (si no lo era ya)
+        if (!hasRole(CONSUMER_ROLE, producerWallet)) {
+            _grantRole(CONSUMER_ROLE, producerWallet);
+            emit RegisteredConsumer(producerWallet);
+        }
+
+        emit RevokedProducer(producerWallet, msg.sender);
     }
 }

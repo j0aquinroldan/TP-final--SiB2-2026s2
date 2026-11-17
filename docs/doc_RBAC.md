@@ -55,8 +55,8 @@ El proyecto promueve la eliminación total de administradores centrales (`Admin`
 * **Flujo:**
   1. El vecino genera un alta pendiente asociando la clave pública o ID de su hardware.
   2. Un **Inspector Técnico** (ya certificado por la DAO) realiza la auditoría física en el domicilio.
-  3. El inspector escanea el código QR adherido al hardware desde la DApp móvil y firma la transacción `certifyProducer(producerAddress, deviceId)`.
-  4. El contrato verifica la firma y otorga de manera automática el `PRODUCER_ROLE`, habilitando la emisión de `EnergyTokens` ($kWh$).
+  3. El inspector escanea el código QR adherido al hardware desde la DApp móvil y firma la transacción `certifyDevice(producerAddress, deviceHash)`.
+  4. `QRVerificationNode` verifica el rol del inspector, registra el `deviceHash` y sincroniza automáticamente el `PRODUCER_ROLE`, habilitando la emisión de `EnergyTokens` ($kWh$).
 
 ---
 

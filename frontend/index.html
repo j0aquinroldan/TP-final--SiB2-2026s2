@@ -41,6 +41,8 @@
     .dashboard-tabs button { background: #e8f1f8; color: #1769aa; }
     .dashboard-tabs button.active { background: #1769aa; color: #fff; }
     .token-note { border-left: 3px solid #f59e0b; padding-left: .75rem; color: #64748b; }
+    #qr-reader { max-width: 420px; margin: .75rem 0; }
+    #qr-reader video { border-radius: 8px; }
     @media (max-width: 700px) { body { padding: .8rem; } .meter-layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
   </style>
 </head>
@@ -81,13 +83,21 @@
       <h3>Módulo de Auditoría y Certificación (Inspector)</h3>
       <p>Como Inspector Técnico matriculado, podés certificar el hardware de los prosumidores en campo.</p>
       <form id="form-certify-producer">
-        <label>Wallet del Prosumidor:</label>
-        <input type="text" id="producer-address-input" placeholder="0x..." style="width: 15rem;" />
-        <button type="submit">Certificar Productor (On-Chain)</button>
+        <label>Payload del QR:</label>
+        <input type="text" id="device-qr-input" placeholder="Escaneá el QR del medidor" style="width: 22rem;" required />
+        <button type="button" id="start-qr-scanner">Escanear QR</button>
+        <button type="button" id="stop-qr-scanner" style="display: none;">Cerrar cámara</button>
+        <div id="qr-reader" hidden></div>
+        <p id="qr-scanner-status" class="legend"></p>
+        <button type="submit">Certificar dispositivo (On-Chain)</button>
       </form>
+      <p class="legend">El QR contiene el identificador del medidor y la wallet del productor. La DApp deriva el hash que se registra en el contrato.</p>
     </section>
   </div>
 
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  
 <!-- 5.  Panel de Gobernanza DAO -->
 <div id="vote-section" style="display: none;">
   <section style="margin-top: 30px; padding: 20px; background: #f9f9f9; border-radius: 8px;">
