@@ -10,7 +10,7 @@ export const ADDRESSES = {
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
   CommunityDAO: "0xd7F95D7DD6F532F4f5aee6424104Dd03C7189B24",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
-  CommunityCredit: "",
+  CommunityCredit: "0x19617C1487a92DfC9Cd40182E78dd4cbA04ACc3D",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
