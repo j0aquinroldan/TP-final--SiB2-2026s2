@@ -10,6 +10,7 @@ export const ADDRESSES = {
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
   CommunityDAO: "0xd7F95D7DD6F532F4f5aee6424104Dd03C7189B24",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
+  CommunityCredit: "",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -85,6 +86,23 @@ export const ABI = {
     "function deviceOf(address producer) view returns (bytes32)",
     "function devices(bytes32 deviceHash) view returns (address producer, bool certified)",
   ],
+  CommunityCredit: [
+    "function name() view returns (string)",
+    "function symbol() view returns (string)",
+    "function decimals() view returns (uint8)",
+    "function balanceOf(address account) view returns (uint256)",
+    "function allowance(address owner, address spender) view returns (uint256)",
+    "function approve(address spender, uint256 amount) returns (bool)",
+    "function transfer(address to, uint256 amount) returns (bool)",
+    "function serviceCounter() view returns (uint256)",
+    "function services(uint256) view returns (uint256 id, address provider, string category, string description, uint256 price, uint8 status, address client)",
+    "function publishService(string category, string description, uint256 price)",
+    "function hireService(uint256 serviceId)",
+    "function completeService(uint256 serviceId)",
+    "event ServiceCreated(uint256 indexed id, address indexed provider, uint256 price, string category)",
+    "event ServiceHired(uint256 indexed id, address indexed client)",
+    "event ServiceCompleted(uint256 indexed id, address indexed provider)"
+  ]
 };
 
 export const ACCESS_MANAGER_ABI = [

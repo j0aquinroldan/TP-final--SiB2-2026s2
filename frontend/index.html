@@ -127,6 +127,69 @@
   </section>
 </div>
 
+<!-- 7. Banco de Tiempo y Servicios Barriales (CommunityCredit) -->
+  <div id="services-section" style="display: none;">
+    <section style="margin-top: 30px; border-color: #19a974;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h2>🤝 Banco de Tiempo y Servicios Barriales</h2>
+          <p class="legend">Intercambio P2P de habilidades, reparaciones y talleres mediante <strong>CommunityCredit (CCREDIT)</strong>.</p>
+        </div>
+        <div class="metric" style="min-width: 180px;">
+          <span class="eyebrow">Tu Saldo Disponible</span>
+          <strong id="ccredit-balance">0 CCREDIT</strong>
+        </div>
+      </div>
+
+      <!-- Formulario para publicar una nueva habilidad o servicio -->
+      <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
+        <h3>Publicar Habilidad o Servicio</h3>
+        <form id="publish-service-form" style="display: flex; flex-wrap: wrap; gap: .6rem; align-items: center;">
+          <select id="service-category" style="padding: .5rem; border: 1px solid #cbd5e1; border-radius: 6px;" required>
+            <option value="">Categoría...</option>
+            <option value="Reparaciones">Reparaciones</option>
+            <option value="Jardinería">Jardinería</option>
+            <option value="Talleres">Talleres</option>
+            <option value="Mantenimiento">Mantenimiento</option>
+          </select>
+          <input type="text" id="service-description" placeholder="Descripción de la tarea (ej. Arreglo eléctrico)" style="width: 18rem;" required />
+          <input type="number" id="service-price" placeholder="Precio (CCREDIT)" min="1" step="1" style="width: 10rem;" required />
+          <button type="submit">Publicar Servicio</button>
+        </form>
+      </div>
+
+      <!-- Grilla de Publicaciones Disponibles -->
+      <h3>Servicios Disponibles en el Barrio</h3>
+      <div id="services-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 1.5rem;">
+        <!-- Tarjetas dinámicas renderizadas por services.js -->
+        <p class="legend">Conectá tu wallet para ver las habilidades publicadas.</p>
+      </div>
+
+      <!-- Panel de Control de Custodias (Escrow) -->
+      <h3>🔒 Panel de Custodias Activas (Escrow)</h3>
+      <p class="legend">Los créditos quedan bloqueados en el contrato hasta que confirmes que el servicio finalizó.</p>
+      <div style="overflow-x: auto;">
+        <table id="escrow-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Servicio</th>
+              <th>Rol (Cliente / Proveedor)</th>
+              <th>Monto en Custodia</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="escrow-list-body">
+            <tr>
+              <td colspan="6" style="text-align: center; color: #64748b;">No hay contrataciones en custodia actualmente.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
   <script type="module" src="main.js"></script>
 </body>
 </html>
