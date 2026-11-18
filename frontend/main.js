@@ -3,6 +3,7 @@ import { getCurrentUserRole, registerAsConsumer, certifyProducer } from "./modul
 import { render as renderEnergyModule } from "./modules/energy.js";
 import { initDAOModule } from "./modules/dao.js";
 import { initCertificatesModule } from "./modules/certificates.js";
+import { initServicesModule } from './modules/services.js';
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 
@@ -15,6 +16,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const inspectorSection = document.getElementById("inspector-section");
     const voteSection = document.getElementById("vote-section");
     const certificatesSection = document.getElementById("certificates-section");
+    const servicesSection = document.getElementById("services-section");
     const viewContainer = document.getElementById("view");
     const qrReader = document.getElementById("qr-reader");
     const startQrScanner = document.getElementById("start-qr-scanner");
@@ -140,6 +142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (onboardingSection) onboardingSection.style.display = "none";
             if (energySection) energySection.style.display = "none";
             if (inspectorSection) inspectorSection.style.display = "none";
+            if (servicesSection) servicesSection.style.display = "none";
             if (viewContainer) viewContainer.innerHTML = "";
             return;
         }
@@ -164,6 +167,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (energySection) energySection.style.display = "block";
             if (voteSection) voteSection.style.display = "block";
             if (certificatesSection) certificatesSection.style.display = "block";
+            if (servicesSection) servicesSection.style.display = "block";
 
             // Si es Inspector, mostramos su módulo de certificación
             if (inspectorSection) {
@@ -185,7 +189,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                         : null,
                     SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer),
                     CommunityDAO: new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer),
-                    GreenCertificate: new ethers.Contract(ADDRESSES.GreenCertificate, ABI.GreenCertificate, signer)
+                    GreenCertificate: new ethers.Contract(ADDRESSES.GreenCertificate, ABI.GreenCertificate, signer),
+                    CommunityCredit: new ethers.Contract(ADDRESSES.CommunityCredit, ABI.CommunityCredit, signer)
                 }
             };
 
@@ -201,6 +206,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 await initDAOModule(window.state);
                 await initCertificatesModule(window.state);
+                await initServicesModule(provider, signer);
             } catch (err) {
                 console.error("Error al inicializar DAO o Certificados:", err);
             }
