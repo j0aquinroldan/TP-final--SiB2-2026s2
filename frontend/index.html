@@ -19,6 +19,20 @@
     button:hover { background: #125487; }
     #status { min-height: 1.5rem; font-size: .9rem; color: #1769aa; }
     .wallet-bar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+    .wallet-indicator { margin-left: auto; background: #edf7f1; border: 1px solid #bfe3cd; color: #17643a; border-radius: 999px; padding: .45rem .75rem; font-weight: 700; }
+    .tabs { display: flex; gap: .5rem; overflow-x: auto; margin: 1rem 0; border-bottom: 1px solid #dfe6f0; }
+    .tabs button { background: transparent; color: #64748b; border-radius: 7px 7px 0 0; }
+    .tabs button.active { background: #1769aa; color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .transaction-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1rem; background: #17203399; }
+    .transaction-modal-backdrop[hidden] { display: none; }
+    .transaction-modal { width: min(520px, 100%); background: #fff; border-radius: 14px; padding: 1.25rem; box-shadow: 0 18px 50px #17203333; }
+    .transaction-modal-details { background: #f7fafc; border: 1px solid #e6edf5; border-radius: 8px; padding: .75rem; margin: 1rem 0; }
+    .transaction-modal-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+    .transaction-modal-actions button.secondary { background: #e8edf4; color: #334155; }
+    .transaction-success { color: #17643a; }
+    .transaction-error { color: #b42318; }
     .eyebrow { color: #1769aa; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; }
     .metric { background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: .9rem; }
@@ -48,20 +62,21 @@
 </head>
 <body>
   <header>
-    <div><h1>Energía comunitaria</h1><p class="eyebrow">Dashboard de energía local</p></div>
+    <div><h1>Energía comunitaria</h1><p class="eyebrow">Dashboard comunitario</p></div>
     <nav id="nav"></nav>
   </header>
 
-  <!-- 1. Barra Superior de Conexión de Wallet -->
+  <!-- Barra Superior de Conexión de Wallet -->
   <div id="wallet-section" class="wallet-bar">
     <button id="btn-connect">Conectar MetaMask</button>
     <span id="wallet-address"></span>
+    <span id="energy-indicator" class="wallet-indicator" style="display:none;"></span>
     <button id="btn-disconnect" style="display: none;">Cerrar Sesión</button>
   </div>
 
   <p id="status"></p>
 
-  <!-- 2. Sección de Onboarding SSI (Aparece únicamente si NO es Consumidor) -->
+  <!-- Onboarding SSI -->
   <div id="onboarding-section" style="display: none;">
     <section>
       <h3>¡Bienvenido a Energía Comunitaria!</h3>
@@ -70,69 +85,38 @@
     </section>
   </div>
 
-  <!-- 3. Panel de Energía y Mercado P2P (Aparece una vez validado el rol de Consumidor) -->
-  <div id="energy-market-section" style="display: none;">
-    <h2>Mercado P2P y Gestión de Energía</h2>
-    <!-- Contenedor donde energy.js dibuja las tarjetas (Mi cuenta, Producir, Consumir, Vender, Ofertas) -->
-    <main id="view"></main>
-  </div>
+  <nav id="main-tabs" class="tabs" role="tablist" style="display:none;">
+    <button type="button" role="tab" class="active" data-tab="energy">Energía</button>
+    <button type="button" role="tab" data-tab="governance">Gobernanza</button>
+    <button type="button" role="tab" data-tab="certificates">Certificados</button>
+    <button type="button" role="tab" data-tab="services">Servicios</button>
+    <button type="button" role="tab" data-tab="inspector" id="inspector-tab" style="display:none;">Inspector</button>
+  </nav>
 
-  <!-- 4. Panel del Inspector Técnico (Aparece únicamente si tiene el INSPECTOR_ROLE) -->
-  <div id="inspector-section" style="display: none;">
-    <section style="border-color: #0af;">
-      <h3>Módulo de Auditoría y Certificación (Inspector)</h3>
-      <p>Como Inspector Técnico matriculado, podés certificar el hardware de los prosumidores en campo.</p>
-      <form id="form-certify-producer">
-        <label>Payload del QR:</label>
-        <input type="text" id="device-qr-input" placeholder="Escaneá el QR del medidor" style="width: 22rem;" required />
-        <button type="button" id="start-qr-scanner">Escanear QR</button>
-        <button type="button" id="stop-qr-scanner" style="display: none;">Cerrar cámara</button>
-        <div id="qr-reader" hidden></div>
-        <p id="qr-scanner-status" class="legend"></p>
-        <button type="submit">Certificar dispositivo (On-Chain)</button>
-      </form>
-      <p class="legend">El QR contiene el identificador del medidor y la wallet del productor. La DApp deriva el hash que se registra en el contrato.</p>
+  <main id="main-panels" style="display:none;">
+    <section id="panel-energy" class="tab-panel active" role="tabpanel">
+      <h2>Energía y mercado P2P</h2>
+      <div id="view"></div>
     </section>
-  </div>
 
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-  
-<!-- 5.  Panel de Gobernanza DAO -->
-<div id="vote-section" style="display: none;">
-  <section style="margin-top: 30px; padding: 20px; background: #f9f9f9; border-radius: 8px;">
-    <h2>🏛️ Gobernanza de la Comunidad</h2>
-    <div id="dao-member-status" style="margin-bottom: 15px;">
-      <span style="color: #2e7d32; font-weight: bold;">🟢 Estado: Miembro verificado (Acceso por Onboarding)</span>
-    </div>
-    
-    <h3>Propuestas Activas de Presupuesto Participativo</h3>
-    <div id="proposals-container">
-      <!-- Las propuestas se cargarán dinámicamente aquí -->
-    </div>
-  </section>
-</div>
+    <section id="panel-governance" class="tab-panel" role="tabpanel">
+      <h2>Gobernanza de la Comunidad</h2>
+      <div id="dao-member-status" style="margin-bottom:15px;">Estado: miembro verificado</div>
+      <h3>Propuestas activas de presupuesto participativo</h3>
+      <div id="proposals-container"></div>
+    </section>
 
-<!-- 6. Panel de Galería GreenCertificate y Beneficios -->
-<div id="certificates-section" style="display: none;">
-  <section style="margin-top: 30px; padding: 20px; background: #f0f7f4; border-radius: 8px;">
-    <h2>🌿 Mis GreenCertificates y Beneficios Ecológicos</h2>
-    <div id="nft-gallery-container">
-      <!-- Dinámico -->
-    </div>
-    <h3 style="margin-top: 20px;">Beneficios Activos Desbloqueados</h3>
-    <div id="active-benefits-container">
-      <p>Conecta tus certificados para ver beneficios activos.</p>
-    </div>
-  </section>
-</div>
+    <section id="panel-certificates" class="tab-panel" role="tabpanel">
+      <h2>Mis GreenCertificates y beneficios ecológicos</h2>
+      <div id="nft-gallery-container"></div>
+      <h3>Beneficios activos desbloqueados</h3>
+      <div id="active-benefits-container"></div>
+    </section>
 
-<!-- 7. Banco de Tiempo y Servicios Barriales (CommunityCredit) -->
-  <div id="services-section" style="display: none;">
-    <section style="margin-top: 30px; border-color: #19a974;">
+    <section id="panel-services" class="tab-panel" role="tabpanel">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
-          <h2>🤝 Banco de Tiempo y Servicios Barriales</h2>
+          <h2>Banco de Tiempo y Servicios Barriales</h2>
           <p class="legend">Intercambio P2P de habilidades, reparaciones y talleres mediante <strong>CommunityCredit (CCREDIT)</strong>.</p>
         </div>
         <div class="metric" style="min-width: 180px;">
@@ -141,7 +125,6 @@
         </div>
       </div>
 
-      <!-- Formulario para publicar una nueva habilidad o servicio -->
       <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
         <h3>Publicar Habilidad o Servicio</h3>
         <form id="publish-service-form" style="display: flex; flex-wrap: wrap; gap: .6rem; align-items: center;">
@@ -158,15 +141,12 @@
         </form>
       </div>
 
-      <!-- Grilla de Publicaciones Disponibles -->
       <h3>Servicios Disponibles en el Barrio</h3>
       <div id="services-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 1.5rem;">
-        <!-- Tarjetas dinámicas renderizadas por services.js -->
         <p class="legend">Conectá tu wallet para ver las habilidades publicadas.</p>
       </div>
 
-      <!-- Panel de Control de Custodias (Escrow) -->
-      <h3>🔒 Panel de Custodias Activas (Escrow)</h3>
+      <h3>Panel de Custodias Activas (Escrow)</h3>
       <p class="legend">Los créditos quedan bloqueados en el contrato hasta que confirmes que el servicio finalizó.</p>
       <div style="overflow-x: auto;">
         <table id="escrow-table">
@@ -188,6 +168,37 @@
         </table>
       </div>
     </section>
+
+    <section id="panel-inspector" class="tab-panel" role="tabpanel">
+      <h3>Módulo de Auditoría y Certificación (Inspector)</h3>
+      <p>Como Inspector Técnico matriculado, podés certificar el hardware de los prosumidores en campo.</p>
+      <form id="form-certify-producer">
+        <label>Payload del QR:</label>
+        <input type="text" id="device-qr-input" placeholder="Escaneá el QR del medidor" style="width: 22rem;" required />
+        <button type="button" id="start-qr-scanner">Escanear QR</button>
+        <button type="button" id="stop-qr-scanner" style="display: none;">Cerrar cámara</button>
+        <div id="qr-reader" hidden></div>
+        <p id="qr-scanner-status" class="legend"></p>
+        <button type="submit">Certificar dispositivo (On-Chain)</button>
+      </form>
+      <p class="legend">El QR contiene el identificador del medidor y la wallet del productor. La DApp deriva el hash que se registra en el contrato.</p>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  
+  <div id="transaction-modal-backdrop" class="transaction-modal-backdrop" hidden>
+    <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-modal-title">
+      <h3 id="transaction-modal-title">Confirmar operación</h3>
+      <p id="transaction-modal-description"></p>
+      <div id="transaction-modal-details" class="transaction-modal-details"></div>
+      <p id="transaction-modal-status"></p>
+      <div class="transaction-modal-actions">
+        <button type="button" id="transaction-modal-cancel" class="secondary">Cancelar</button>
+        <button type="button" id="transaction-modal-confirm">Firmar con MetaMask</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="main.js"></script>

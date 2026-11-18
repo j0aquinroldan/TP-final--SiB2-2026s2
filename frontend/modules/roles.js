@@ -2,6 +2,7 @@ import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethe
 import { getSigner, getUserAddress } from "../wallet.js";
 import { ADDRESSES, ABI, ACCESS_MANAGER_ABI } from "../contracts.js";
 import { parseMeterQrPayload } from "./qr.js";
+import { executeTransaction } from "../transactions.js";
 
 export async function getCurrentUserRole() {
     const address = getUserAddress();
@@ -29,19 +30,19 @@ export async function getCurrentUserRole() {
 }
 
 export async function registerAsConsumer() {
-    try {
-        const signer = await getSigner();
-        const accessManager = new ethers.Contract(ADDRESSES.AccessManager, ACCESS_MANAGER_ABI, signer);
-
-        const tx = await accessManager.registerAsConsumer();
-        console.log("Transacción de registro enviada:", tx.hash);
-        await tx.wait();
-        alert("¡Te has registrado exitosamente como Consumidor!");
-        window.location.reload();
-    } catch (error) {
-        console.error("Error al registrarse como consumidor:", error);
-        alert("Hubo un error al registrarse. Revisa la consola.");
-    }
+    const signer = await getSigner();
+    const accessManager = new ethers.Contract(ADDRESSES.AccessManager, ACCESS_MANAGER_ABI, signer);
+    return executeTransaction({
+        title: "Registrarse como vecino consumidor",
+        description: "Esta operación registrará tu wallet en el contrato de roles y te dará acceso al mercado, DAO y certificados.",
+        details: [
+            { label: "Contrato", value: "CommunityAccessManager" },
+            { label: "Wallet", value: getUserAddress() },
+            { label: "Acción", value: "registerAsConsumer()" },
+        ],
+        createTransaction: () => accessManager.registerAsConsumer(),
+        onConfirmed: () => window.location.reload(),
+    });
 }
 
 // El Inspector vincula la wallet y el identificador del medidor leídos del QR.
@@ -65,11 +66,16 @@ export async function certifyProducer(qrPayload) {
             signer
         );
 
-        const tx = await qrNode.certifyDevice(meter.producer, meter.deviceHash);
-        console.log("Transacción de certificación enviada:", tx.hash);
-        await tx.wait();
-        alert(`¡Medidor ${meter.meterId} y productor certificados exitosamente!`);
-        return true;
+        return executeTransaction({
+            title: "Certificar productor",
+            description: "Vincularás el medidor leído por QR con la wallet del productor mediante una transacción on-chain.",
+            details: [
+                { label: "Medidor", value: meter.meterId },
+                { label: "Productor", value: meter.producer },
+                { label: "Acción", value: "certifyDevice()" },
+            ],
+            createTransaction: () => qrNode.certifyDevice(meter.producer, meter.deviceHash),
+        });
     } catch (error) {
         console.error("Error al certificar productor:", error);
         alert(error?.reason || "No se pudo certificar al productor. Revisa la consola.");
@@ -88,11 +94,17 @@ export async function revokeProducer() {
             ABI.QRVerificationNode,
             signer
         );
-        const tx = await qrNode.revokeDevice();
-        await tx.wait();
-        alert("Dejaste de ser productor y el medidor quedó liberado.");
-        window.location.reload();
-        return true;
+        return executeTransaction({
+            title: "Dejar de ser productor",
+            description: "Esta operación revocará la certificación de tu medidor y retirará tu rol de productor.",
+            details: [
+                { label: "Contrato", value: "QRVerificationNode" },
+                { label: "Wallet", value: getUserAddress() },
+                { label: "Acción", value: "revokeDevice()" },
+            ],
+            createTransaction: () => qrNode.revokeDevice(),
+            onConfirmed: () => window.location.reload(),
+        });
     } catch (error) {
         console.error("Error al revocar el productor:", error);
         alert(error?.reason || "No se pudo dejar el rol de productor.");

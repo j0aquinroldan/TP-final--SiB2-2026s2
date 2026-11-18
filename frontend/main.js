@@ -12,11 +12,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnDisconnect = document.getElementById("btn-disconnect");
     const onboardingSection = document.getElementById("onboarding-section");
     const btnRegisterConsumer = document.getElementById("btn-register-consumer");
-    const energySection = document.getElementById("energy-market-section");
-    const inspectorSection = document.getElementById("inspector-section");
-    const voteSection = document.getElementById("vote-section");
-    const certificatesSection = document.getElementById("certificates-section");
-    const servicesSection = document.getElementById("services-section");
+
+    const mainTabs = document.getElementById("main-tabs");
+    const mainPanels = document.getElementById("main-panels");
+    const inspectorTab = document.getElementById("inspector-tab");
+    const energyIndicator = document.getElementById("energy-indicator");
+
     const viewContainer = document.getElementById("view");
     const qrReader = document.getElementById("qr-reader");
     const startQrScanner = document.getElementById("start-qr-scanner");
@@ -26,6 +27,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     let qrScanHandled = false;
 
     await refreshUserInterface();
+    document.querySelectorAll("[data-tab]").forEach((button) => {
+        button.addEventListener("click", () => activateTab(button.dataset.tab));
+    });
 
     if (btnConnect) {
         btnConnect.addEventListener("click", async () => {
@@ -130,6 +134,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (qrScannerStatus) qrScannerStatus.textContent = message;
     }
 
+    function activateTab(tabName) {
+        document.querySelectorAll("[data-tab]").forEach((button) => {
+            button.classList.toggle("active", button.dataset.tab === tabName);
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+            panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+        });
+    }
+
     async function refreshUserInterface() {
         const address = getUserAddress();
 
@@ -140,9 +153,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             if (btnDisconnect) btnDisconnect.style.display = "none";
             if (onboardingSection) onboardingSection.style.display = "none";
-            if (energySection) energySection.style.display = "none";
-            if (inspectorSection) inspectorSection.style.display = "none";
-            if (servicesSection) servicesSection.style.display = "none";
+
+            if (mainTabs) mainTabs.style.display = "none";
+            if (mainPanels) mainPanels.style.display = "none";
+            if (energyIndicator) energyIndicator.style.display = "none";
+
             if (viewContainer) viewContainer.innerHTML = "";
             return;
         }
@@ -156,23 +171,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!roles.isConsumer) {
             // No es consumidor -> Muestra Onboarding SSI
             if (onboardingSection) onboardingSection.style.display = "block";
-            if (energySection) energySection.style.display = "none";
-            if (inspectorSection) inspectorSection.style.display = "none";
-            if (voteSection) voteSection.style.display = "none";
-            if (certificatesSection) certificatesSection.style.display = "none";
+            if (mainTabs) mainTabs.style.display = "none";
+            if (mainPanels) mainPanels.style.display = "none";
+            if (inspectorTab) inspectorTab.style.display = "none";
+            if (energyIndicator) energyIndicator.style.display = "none";
             if (viewContainer) viewContainer.innerHTML = "";
         } else {
-            // Es consumidor -> Muestra el mercado P2P, DAO y los Certificados ecológicos
+            // Es consumidor -> muestra la navegación por pestañas
             if (onboardingSection) onboardingSection.style.display = "none";
-            if (energySection) energySection.style.display = "block";
-            if (voteSection) voteSection.style.display = "block";
-            if (certificatesSection) certificatesSection.style.display = "block";
-            if (servicesSection) servicesSection.style.display = "block";
 
-            // Si es Inspector, mostramos su módulo de certificación
-            if (inspectorSection) {
-                inspectorSection.style.display = roles.isInspector ? "block" : "none";
-            }
+            if (mainTabs) mainTabs.style.display = "flex";
+            if (mainPanels) mainPanels.style.display = "block";
+            if (inspectorTab) inspectorTab.style.display = roles.isInspector ? "inline-block" : "none";
+
 
             const provider = new ethers.BrowserProvider(window.ethereum);
             const signer = await provider.getSigner();
@@ -193,6 +204,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     CommunityCredit: new ethers.Contract(ADDRESSES.CommunityCredit, ABI.CommunityCredit, signer)
                 }
             };
+
+            const tokenBalance = await window.state.contracts.EnergyToken.balanceOf(address);
+            if (energyIndicator) {
+                energyIndicator.textContent = `${tokenBalance.toString()} kWh disponibles`;
+                energyIndicator.style.display = "inline-block";
+            }
 
             if (viewContainer) {
                 try {
