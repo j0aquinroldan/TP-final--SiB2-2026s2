@@ -28,6 +28,7 @@ contract CommunityCredit is ERC20, Ownable {
     event ServiceCreated(uint256 indexed id, address indexed provider, uint256 price, string category);
     event ServiceHired(uint256 indexed id, address indexed client);
     event ServiceCompleted(uint256 indexed id, address indexed provider);
+    event ServiceCancelled(uint256 indexed serviceId, address indexed provider);
 
     constructor(uint256 initialSupply) ERC20("Community Credit", "CCREDIT") Ownable(msg.sender) {
         _mint(msg.sender, initialSupply * 10 ** decimals());
@@ -54,17 +55,16 @@ contract CommunityCredit is ERC20, Ownable {
     }
 
     // --- 2. Contratación con custodia temporal (Escrow) ---
-    // Nota: El usuario debe hacer un `approve` previo de los tokens hacia este contrato del token.
     function hireService(uint256 serviceId) external {
         Service storage service = services[serviceId];
-        require(service.status == ServiceStatus.Available, "Servicio no disponible");
-        require(msg.sender != service.provider, "No puedes contratar tu propio servicio");
+        require(service.status == ServiceStatus.Available, "Error: El servicio no esta disponible");
+        require(msg.sender != service.provider, "Error: No puedes contratar tu propio servicio");
 
         service.client = msg.sender;
         service.status = ServiceStatus.InProgress;
 
-        // Transfiere los tokens del cliente al contrato como custodia temporal
-        require(transferFrom(msg.sender, address(this), service.price), "Fallo en la transferencia de custodia");
+        // Transfiere los tokens directamente del cliente a la custodia del contrato
+        _transfer(msg.sender, address(this), service.price);
 
         emit ServiceHired(serviceId, msg.sender);
     }
@@ -72,14 +72,26 @@ contract CommunityCredit is ERC20, Ownable {
     // --- 3. Confirmación de servicio finalizado y liberación automática ---
     function completeService(uint256 serviceId) external {
         Service storage service = services[serviceId];
-        require(service.status == ServiceStatus.InProgress, "El servicio no esta en progreso");
-        require(msg.sender == service.client || msg.sender == service.provider, "No autorizado");
+        require(service.status == ServiceStatus.InProgress, "Error: El servicio no esta en progreso");
+        require(msg.sender == service.client || msg.sender == service.provider, "Error: No autorizado");
 
         service.status = ServiceStatus.Completed;
 
-        // Liberación automática de fondos desde la custodia hacia el proveedor
-        require(transfer(service.provider, service.price), "Fallo en la liberacion de fondos");
+        // El contrato transfiere los tokens retenidos en custodia hacia el proveedor
+        _transfer(address(this), service.provider, service.price);
 
         emit ServiceCompleted(serviceId, service.provider);
+    }
+
+    // --- 4. Cancelación de un servicio publicado ---
+    function cancelService(uint256 serviceId) external {
+        Service storage service = services[serviceId];
+        
+        require(service.provider == msg.sender, "Error: Solo el creador puede cancelar este servicio");
+        require(service.status == ServiceStatus.Available, "Error: El servicio ya fue contratado o cancelado");
+
+        service.status = ServiceStatus.Cancelled;
+
+        emit ServiceCancelled(serviceId, msg.sender);
     }
 }

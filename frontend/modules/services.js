@@ -1,16 +1,25 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
+import { ADDRESSES, ABI } from "../contracts.js"; // Importamos por si acaso se necesita instanciar de forma independiente
 
 let contract = null;
 let userAccount = null;
 
-export async function initServicesModule(state) {
+export async function initServicesModule(arg1, arg2) {
     console.log("Inicializando módulo de Servicios Barriales y Banco de Tiempo...");
     
-    contract = state.contracts.CommunityCredit;
-    userAccount = state.account;
+    // Compatibilidad flexible: si arg1 es el objeto state o si son (provider, signer)
+    if (arg1 && arg1.contracts && arg1.contracts.CommunityCredit) {
+        contract = arg1.contracts.CommunityCredit;
+        userAccount = arg1.account;
+    } else if (arg1 && arg2) {
+        // Por si se le pasa provider y signer directamente
+        const signer = arg2;
+        userAccount = await signer.getAddress();
+        contract = new ethers.Contract(ADDRESSES.CommunityCredit, ABI.CommunityCredit, signer);
+    }
 
-    if (!contract) {
-        console.error("No se encontró el contrato CommunityCredit en el state.");
+    if (!contract || !userAccount) {
+        console.error("No se pudo inicializar el contrato CommunityCredit o la cuenta de usuario.");
         return;
     }
 
@@ -37,7 +46,10 @@ async function updateBalance() {
         const decimals = await contract.decimals();
         const formatted = ethers.formatUnits(rawBalance, decimals);
         
-        balanceDiv.innerText = `${formatted} CCREDIT`;
+        // Redondeamos a 2 decimales
+        const normalizedBalance = Number(formatted).toFixed(2);
+        
+        balanceDiv.innerText = `${normalizedBalance} CCREDIT`;
     } catch (err) {
         console.error("Error al obtener saldo de CCREDIT:", err);
     }
@@ -98,7 +110,12 @@ async function loadServices() {
                 let actionButtonHtml = "";
                 if (status === 0) {
                     if (isMyService) {
-                        actionButtonHtml = `<span style="font-size: 0.8rem; color: #64748b; font-weight: bold;">(Tu publicación)</span>`;
+                        actionButtonHtml = `
+                            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                <span style="font-size: 0.8rem; color: #64748b; font-weight: bold;">(Tu publicación)</span>
+                                <button onclick="window.cancelServiceAction(${id})" style="background: #dc2626; padding: 0.3rem 0.5rem; font-size: 0.75rem;">Cancelar</button>
+                            </div>
+                        `;
                     } else {
                         actionButtonHtml = `<button onclick="window.hireServiceAction(${id})" style="padding: 0.4rem 0.6rem; font-size: 0.85rem;">Contratar (${price} CC)</button>`;
                     }
@@ -179,7 +196,10 @@ async function handlePublishService(e) {
 
         alert("¡Servicio publicado con éxito!");
         document.getElementById("publish-service-form").reset();
-        await loadServices();
+        
+        await updateBalance(); // Actualiza tu saldo (por si descuenta algo o para refrescar)
+        await loadServices();  // Recarga la grilla y la tabla de custodias
+        
     } catch (err) {
         console.error("Error al publicar servicio:", err);
         alert("Error al publicar el servicio: " + (err.reason || err.message));
@@ -195,10 +215,6 @@ window.hireServiceAction = async function(serviceId) {
 
         console.log(`Aprobando y contratando servicio #${serviceId} por ${price.toString()} wei...`);
 
-        // Como todo está en el mismo contrato, el cliente debe aprobar al contrato (él mismo) 
-        // o la función de transferencia se ejecuta de cliente a contrato. 
-        // Nota: En OpenZeppelin, transferFrom requiere un allowance previo. 
-        // Hacemos un approve hacia la misma dirección del contrato CommunityCredit:
         const contractAddress = await contract.getAddress();
         const allowance = await contract.allowance(userAccount, contractAddress);
 
@@ -234,5 +250,23 @@ window.completeServiceAction = async function(serviceId) {
     } catch (err) {
         console.error("Error al completar servicio:", err);
         alert("Error al completar servicio: " + (err.reason || err.message));
+    }
+};
+
+window.cancelServiceAction = async function(serviceId) {
+    try {
+        console.log(`Cancelando el servicio #${serviceId}...`);
+        const tx = await contract.cancelService(serviceId);
+        alert("Transacción enviada. Esperando confirmación de cancelación...");
+        await tx.wait();
+
+        alert("¡Servicio cancelado con éxito!");
+        
+        await updateBalance();
+        await loadServices();  // Hace que el servicio cancelado desaparezca de la grilla de activos
+        
+    } catch (err) {
+        console.error("Error al cancelar servicio:", err);
+        alert("Error al cancelar: " + (err.reason || err.message));
     }
 };
