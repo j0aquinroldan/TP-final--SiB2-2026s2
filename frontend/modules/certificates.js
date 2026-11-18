@@ -1,4 +1,5 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
+import { executeTransaction } from "../transactions.js";
 
 export async function initCertificatesModule(state) {
     const galleryContainer = document.getElementById("nft-gallery-container");
@@ -41,13 +42,17 @@ export async function initCertificatesModule(state) {
                 const milestoneIndex = nftBalance + i + 1;
                 galleryContainer.innerHTML = `<p style="color: #2e7d32; font-weight: bold;">🎉 ¡Hito #${milestoneIndex} alcanzado! Emitiendo GreenCertificate automáticamente (${milestoneIndex * MILESTONE_STEP} kWh acumulados)...</p>`;
                 
-                try {
-                    const tx = await GreenCertificate.claimGreenCertificate(`Pionero Solar: Meta de ${milestoneIndex * MILESTONE_STEP} kWh limpios alcanzada`);
-                    await tx.wait();
-                } catch (autoErr) {
-                    console.warn(`El minteo automático del hito ${milestoneIndex} fue rechazado o falló:`, autoErr);
-                    break; // Si falla uno, detenemos el ciclo para evitar bucles de errores
-                }
+                const milestone = `Pionero Solar: Meta de ${milestoneIndex * MILESTONE_STEP} kWh limpios alcanzada`;
+                const minted = await executeTransaction({
+                    title: `Emitir GreenCertificate #${milestoneIndex}`,
+                    description: "Alcanzaste un hito energético y se emitirá tu certificado ecológico como NFT.",
+                    details: [
+                        { label: "Hito", value: `${milestoneIndex * MILESTONE_STEP} kWh acumulados` },
+                        { label: "Contrato", value: "GreenCertificate.claimGreenCertificate()" },
+                    ],
+                    createTransaction: () => GreenCertificate.claimGreenCertificate(milestone),
+                });
+                if (!minted) break;
             }
             
             // Actualizamos el balance final de NFTs tras el proceso

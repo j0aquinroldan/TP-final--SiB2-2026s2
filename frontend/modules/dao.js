@@ -1,4 +1,5 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
+import { executeTransaction } from "../transactions.js";
 
 export async function initDAOModule(state) {
     const proposalsContainer = document.getElementById("proposals-container");
@@ -100,14 +101,16 @@ export async function initDAOModule(state) {
                 }
 
                 try {
-                    btnCreate.innerText = "Firmando en MetaMask...";
-                    btnCreate.disabled = true;
-
-                    const tx = await CommunityDAO.createProposal(description);
-                    await tx.wait();
-
-                    alert("¡Propuesta publicada con éxito en la DAO!");
-                    await initDAOModule(state);
+                    await executeTransaction({
+                        title: "Crear propuesta comunitaria",
+                        description: "Se publicará la propuesta en la DAO y quedará registrada en blockchain.",
+                        details: [
+                            { label: "Descripción", value: description },
+                            { label: "Contrato", value: "CommunityDAO.createProposal()" },
+                        ],
+                        createTransaction: () => CommunityDAO.createProposal(description),
+                        onConfirmed: () => initDAOModule(state),
+                    });
                 } catch (err) {
                     console.error("Error al crear propuesta:", err);
                     alert("No se pudo crear la propuesta: " + (err.reason || "Verifica si posees el rol de consumidor en el AccessManager"));
@@ -140,42 +143,29 @@ export async function initDAOModule(state) {
 }
 
 async function castRealVote(state, proposalId) {
-    try {
-        const CommunityDAO = state.contracts.CommunityDAO;
-        alert(`Iniciando transacción de voto para la propuesta #${proposalId}... Confirma en MetaMask.`);
-
-        const tx = await CommunityDAO.vote(proposalId);
-        await tx.wait();
-
-        alert("¡Voto registrado con éxito en la blockchain!");
-        await initDAOModule(state);
-
-    } catch (error) {
-        console.error("Error al emitir voto:", error);
-        let reason = error.reason || error.message || "Falla en la ejecución";
-        if (reason.includes("already voted")) {
-            alert("⚠️ Ya has emitido tu voto en esta propuesta anteriormente.");
-        } else if (reason.includes("User is not a registered consumer")) {
-            alert("⚠️ Tu billetera no cuenta con el rol de consumidor registrado en el AccessManager.");
-        } else {
-            alert("No se pudo emitir el voto: " + reason);
-        }
-    }
+    const CommunityDAO = state.contracts.CommunityDAO;
+    await executeTransaction({
+        title: "Emitir voto",
+        description: "Tu voto de miembro se registrará una sola vez para esta propuesta.",
+        details: [
+            { label: "Propuesta", value: `#${proposalId}` },
+            { label: "Contrato", value: "CommunityDAO.vote()" },
+        ],
+        createTransaction: () => CommunityDAO.vote(proposalId),
+        onConfirmed: () => initDAOModule(state),
+    });
 }
 
 async function executeRealProposal(state, proposalId) {
-    try {
-        const CommunityDAO = state.contracts.CommunityDAO;
-        alert(`Ejecutando propuesta #${proposalId}... Confirma en MetaMask.`);
-
-        const tx = await CommunityDAO.executeProposal(proposalId);
-        await tx.wait();
-
-        alert("¡Propuesta ejecutada con éxito!");
-        await initDAOModule(state);
-
-    } catch (error) {
-        console.error("Error al ejecutar propuesta:", error);
-        alert("No se pudo ejecutar: " + (error.reason || error.message));
-    }
+    const CommunityDAO = state.contracts.CommunityDAO;
+    await executeTransaction({
+        title: "Ejecutar propuesta aprobada",
+        description: "Se ejecutará en blockchain la acción aprobada por la comunidad.",
+        details: [
+            { label: "Propuesta", value: `#${proposalId}` },
+            { label: "Contrato", value: "CommunityDAO.executeProposal()" },
+        ],
+        createTransaction: () => CommunityDAO.executeProposal(proposalId),
+        onConfirmed: () => initDAOModule(state),
+    });
 }

@@ -1,5 +1,6 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { ADDRESSES, ABI } from "../contracts.js"; // Importamos por si acaso se necesita instanciar de forma independiente
+import { executeTransaction } from "../transactions.js";
 
 let contract = null;
 let userAccount = null;
@@ -186,87 +187,81 @@ async function handlePublishService(e) {
 
     if (!category || !description || !priceInput) return;
 
-    try {
-        const price = ethers.parseUnits(priceInput, 18);
-        console.log("Publicando servicio...", { category, description, priceInput });
-
-        const tx = await contract.publishService(category, description, price);
-        alert("Transacción enviada. Esperando confirmación...");
-        await tx.wait();
-
-        alert("¡Servicio publicado con éxito!");
-        document.getElementById("publish-service-form").reset();
-        
-        await updateBalance(); // Actualiza tu saldo (por si descuenta algo o para refrescar)
-        await loadServices();  // Recarga la grilla y la tabla de custodias
-        
-    } catch (err) {
-        console.error("Error al publicar servicio:", err);
-        alert("Error al publicar el servicio: " + (err.reason || err.message));
-    }
+    const price = ethers.parseUnits(priceInput, 18);
+    await executeTransaction({
+        title: "Publicar servicio barrial",
+        description: "Se registrará una nueva publicación de tu habilidad o servicio en el contrato CommunityCredit.",
+        details: [
+            { label: "Categoría", value: category },
+            { label: "Descripción", value: description },
+            { label: "Precio", value: `${priceInput} CCREDIT` }
+        ],
+        createTransaction: () => contract.publishService(category, description, price),
+        onConfirmed: async () => {
+            document.getElementById("publish-service-form").reset();
+            await updateBalance();
+            await loadServices();
+        }
+    });
 }
 
 // Funciones globales expuestas al objeto window para los botones dinámicos de la tabla y grilla
 window.hireServiceAction = async function(serviceId) {
-    try {
-        // 1. Obtener precio del servicio
-        const service = await contract.services(serviceId);
-        const price = service.price;
+    const service = await contract.services(serviceId);
+    const price = service.price;
+    const contractAddress = await contract.getAddress();
+    const allowance = await contract.allowance(userAccount, contractAddress);
 
-        console.log(`Aprobando y contratando servicio #${serviceId} por ${price.toString()} wei...`);
-
-        const contractAddress = await contract.getAddress();
-        const allowance = await contract.allowance(userAccount, contractAddress);
-
-        if (allowance < price) {
-            alert("Se requiere aprobar los tokens CCREDIT para la custodia temporal. Se abrirá MetaMask para firmar la aprobación.");
-            const approveTx = await contract.approve(contractAddress, price);
-            await approveTx.wait();
-        }
-
-        const tx = await contract.hireService(serviceId);
-        alert("Contratación en proceso de custodia. Esperando confirmación...");
-        await tx.wait();
-
-        alert("¡Servicio contratado con éxito! Fondos retenidos en custodia temporal.");
-        await updateBalance();
-        await loadServices();
-    } catch (err) {
-        console.error("Error al contratar servicio:", err);
-        alert("Error al contratar: " + (err.reason || err.message));
+    if (allowance < price) {
+        const approved = await executeTransaction({
+            title: "Autorizar CCREDIT",
+            description: "Debés autorizar al contrato CommunityCredit a mover el monto necesario para contratar el servicio.",
+            details: [
+                { label: "Servicio", value: `#${serviceId}` },
+                { label: "Monto", value: `${ethers.formatUnits(price, 18)} CCREDIT` }
+            ],
+            createTransaction: () => contract.approve(contractAddress, price)
+        });
+        if (!approved) return;
     }
+
+    await executeTransaction({
+        title: "Contratar servicio",
+        description: "Se contratará el servicio y se bloquearán los CCREDIT en custodia hasta confirmar su finalización.",
+        details: [
+            { label: "Servicio", value: `#${serviceId}` },
+            { label: "Monto retenido", value: `${ethers.formatUnits(price, 18)} CCREDIT` }
+        ],
+        createTransaction: () => contract.hireService(serviceId),
+        onConfirmed: async () => {
+            await updateBalance();
+            await loadServices();
+        }
+    });
 };
 
 window.completeServiceAction = async function(serviceId) {
-    try {
-        console.log(`Confirmando finalización del servicio #${serviceId}...`);
-        const tx = await contract.completeService(serviceId);
-        alert("Transacción enviada. Liberando fondos al proveedor...");
-        await tx.wait();
-
-        alert("¡Servicio finalizado y fondos liberados automáticamente al proveedor!");
-        await updateBalance();
-        await loadServices();
-    } catch (err) {
-        console.error("Error al completar servicio:", err);
-        alert("Error al completar servicio: " + (err.reason || err.message));
-    }
+    await executeTransaction({
+        title: "Confirmar finalización",
+        description: "Confirmarás que el servicio fue realizado. El contrato liberará los CCREDIT retenidos al proveedor.",
+        details: [{ label: "Servicio", value: `#${serviceId}` }],
+        createTransaction: () => contract.completeService(serviceId),
+        onConfirmed: async () => {
+            await updateBalance();
+            await loadServices();
+        }
+    });
 };
 
 window.cancelServiceAction = async function(serviceId) {
-    try {
-        console.log(`Cancelando el servicio #${serviceId}...`);
-        const tx = await contract.cancelService(serviceId);
-        alert("Transacción enviada. Esperando confirmación de cancelación...");
-        await tx.wait();
-
-        alert("¡Servicio cancelado con éxito!");
-        
-        await updateBalance();
-        await loadServices();  // Hace que el servicio cancelado desaparezca de la grilla de activos
-        
-    } catch (err) {
-        console.error("Error al cancelar servicio:", err);
-        alert("Error al cancelar: " + (err.reason || err.message));
-    }
+    await executeTransaction({
+        title: "Cancelar publicación",
+        description: "Se cancelará la publicación de este servicio y dejará de aparecer entre las opciones disponibles.",
+        details: [{ label: "Servicio", value: `#${serviceId}` }],
+        createTransaction: () => contract.cancelService(serviceId),
+        onConfirmed: async () => {
+            await updateBalance();
+            await loadServices();
+        }
+    });
 };
