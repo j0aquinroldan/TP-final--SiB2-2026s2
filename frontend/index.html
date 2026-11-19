@@ -56,9 +56,11 @@
     .dashboard-tabs button.active { background: #1769aa; color: #fff; }
     .token-note { border-left: 3px solid #f59e0b; padding-left: .75rem; color: #64748b; }
     .history-filter-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: .75rem; }
+    .history-filter-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
     .history-filter-buttons { display: flex; gap: .4rem; }
     .history-filter-buttons button { background: #e8f1f8; color: #1769aa; padding: .4rem .75rem; font-size: .85rem; }
     .history-filter-buttons button.active { background: #1769aa; color: #fff; }
+    .history-status-select { padding: .4rem .6rem; border: 1px solid #cbd5e1; border-radius: 7px; font-size: .85rem; color: #172033; background: #fff; }
     #qr-reader { max-width: 420px; margin: .75rem 0; }
     #qr-reader video { border-radius: 8px; }
     @media (max-width: 700px) { body { padding: .8rem; } .meter-layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
@@ -69,7 +71,7 @@
     <div><h1>Energía comunitaria</h1><p class="eyebrow">Dashboard comunitario</p></div>
     <nav id="nav"></nav>
   </header>
-  
+
   <!-- Barra Superior de Conexión de Wallet -->
   <div id="wallet-section" class="wallet-bar">
     <button id="btn-connect">Conectar MetaMask</button>
@@ -153,11 +155,20 @@
       <div class="history-filter-bar">
         <div>
           <h3 style="margin-bottom: .2rem;">Historial y Custodias de Servicios</h3>
-          <p class="legend" style="margin: 0;">Los créditos quedan en custodia: el proveedor marca el fin y el cliente confirma para liberar los fondos.</p>
+          <p class="legend" style="margin: 0;">Filtrá por participación o por estado del servicio.</p>
         </div>
-        <div class="history-filter-buttons" role="group" aria-label="Filtrar historial">
-          <button type="button" id="filter-my-services" class="active">Mis servicios</button>
-          <button type="button" id="filter-all-services">Historial completo</button>
+        <div class="history-filter-controls">
+          <div class="history-filter-buttons" role="group" aria-label="Filtrar por usuario">
+            <button type="button" id="filter-my-services" class="active">Mis servicios</button>
+            <button type="button" id="filter-all-services">Historial completo</button>
+          </div>
+          <select id="filter-service-status" class="history-status-select" aria-label="Filtrar por estado">
+            <option value="all">Todos los estados</option>
+            <option value="1">En Progreso (Custodia)</option>
+            <option value="2">Esperando Conf. Cliente</option>
+            <option value="3">Completado</option>
+            <option value="4">Cancelado / Reembolsado</option>
+          </select>
         </div>
       </div>
 

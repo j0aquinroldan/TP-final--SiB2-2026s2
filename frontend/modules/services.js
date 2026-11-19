@@ -4,7 +4,8 @@ import { executeTransaction } from "../transactions.js";
 
 let contract = null;
 let userAccount = null;
-let historyFilterMode = "mine"; // "mine" | "all"
+let historyFilterMode = "mine";   // "mine" | "all"
+let historyStatusFilter = "all";  // "all" | "1" | "2" | "3" | "4"
 
 function shortAddr(addr) {
     if (!addr || addr === ethers.ZeroAddress) return "-";
@@ -27,13 +28,14 @@ export async function initServicesModule(arg1, arg2) {
         return;
     }
 
-    // 1. Cargar saldo del usuario
+    setupHistoryFilterControls();
+    // Cargar saldo del usuario
     await updateBalance();
 
-    // 2. Cargar listado de servicios publicados
+    // Cargar listado de servicios publicados
     await loadServices();
 
-    // 3. Configurar formulario de publicación (si no se ha configurado antes)
+    // Configurar formulario de publicación (si no se ha configurado antes)
     const form = document.getElementById("publish-service-form");
     if (form && !form.dataset.listenerAttached) {
         form.dataset.listenerAttached = "true";
@@ -44,6 +46,7 @@ export async function initServicesModule(arg1, arg2) {
 function setupHistoryFilterControls() {
     const btnMine = document.getElementById("filter-my-services");
     const btnAll = document.getElementById("filter-all-services");
+    const statusSelect = document.getElementById("filter-service-status");
 
     if (btnMine && !btnMine.dataset.listenerAttached) {
         btnMine.dataset.listenerAttached = "true";
@@ -61,6 +64,14 @@ function setupHistoryFilterControls() {
             historyFilterMode = "all";
             btnAll.classList.add("active");
             if (btnMine) btnMine.classList.remove("active");
+            await loadServices();
+        });
+    }
+
+    if (statusSelect && !statusSelect.dataset.listenerAttached) {
+        statusSelect.dataset.listenerAttached = "true";
+        statusSelect.addEventListener("change", async (e) => {
+            historyStatusFilter = e.target.value;
             await loadServices();
         });
     }
@@ -175,14 +186,17 @@ async function loadServices() {
                 container.appendChild(card);
             }
 
-            // 2. Historial y Custodias (filtrado según "Mis servicios" o "Historial completo")
+            // 2. Historial y Custodias (filtrado por usuario y por estado)
             const isInvolved = isMyService || isMyClientContract;
-            const includeInHistory =
+            const matchesUserFilter =
                 historyFilterMode === "all"
                     ? status >= 1
                     : status >= 1 && isInvolved;
 
-            if (includeInHistory) {
+            const matchesStatusFilter =
+                historyStatusFilter === "all" || status === Number(historyStatusFilter);
+
+            if (matchesUserFilter && matchesStatusFilter) {
                 historyRowsCount++;
                 let actionHtml = `<span style="color: #64748b; font-size: 0.8rem;">-</span>`;
 
@@ -238,9 +252,11 @@ async function loadServices() {
 
         if (escrowTableBody) {
             const emptyMsg =
-                historyFilterMode === "all"
-                    ? "No hay servicios contratados o finalizados en el barrio todavía."
-                    : "No tenés servicios contratados o en custodia actualmente.";
+                historyStatusFilter !== "all"
+                    ? "No hay servicios que coincidan con el estado seleccionado."
+                    : historyFilterMode === "all"
+                        ? "No hay servicios contratados o finalizados en el barrio todavía."
+                        : "No tenés servicios contratados o en custodia actualmente.";
 
             escrowTableBody.innerHTML = historyRowsCount > 0
                 ? historyHtml
