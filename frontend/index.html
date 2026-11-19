@@ -55,6 +55,10 @@
     .dashboard-tabs button { background: #e8f1f8; color: #1769aa; }
     .dashboard-tabs button.active { background: #1769aa; color: #fff; }
     .token-note { border-left: 3px solid #f59e0b; padding-left: .75rem; color: #64748b; }
+    .history-filter-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: .75rem; }
+    .history-filter-buttons { display: flex; gap: .4rem; }
+    .history-filter-buttons button { background: #e8f1f8; color: #1769aa; padding: .4rem .75rem; font-size: .85rem; }
+    .history-filter-buttons button.active { background: #1769aa; color: #fff; }
     #qr-reader { max-width: 420px; margin: .75rem 0; }
     #qr-reader video { border-radius: 8px; }
     @media (max-width: 700px) { body { padding: .8rem; } .meter-layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
@@ -65,7 +69,7 @@
     <div><h1>Energía comunitaria</h1><p class="eyebrow">Dashboard comunitario</p></div>
     <nav id="nav"></nav>
   </header>
-
+  
   <!-- Barra Superior de Conexión de Wallet -->
   <div id="wallet-section" class="wallet-bar">
     <button id="btn-connect">Conectar MetaMask</button>
@@ -76,7 +80,7 @@
 
   <p id="status"></p>
 
-  <!-- Onboarding SSI -->
+    <!-- Onboarding SSI -->
   <div id="onboarding-section" style="display: none;">
     <section>
       <h3>¡Bienvenido a Energía Comunitaria!</h3>
@@ -146,23 +150,33 @@
         <p class="legend">Conectá tu wallet para ver las habilidades publicadas.</p>
       </div>
 
-      <h3>Panel de Custodias Activas (Escrow)</h3>
-      <p class="legend">Los créditos quedan bloqueados en el contrato hasta que confirmes que el servicio finalizó.</p>
+      <div class="history-filter-bar">
+        <div>
+          <h3 style="margin-bottom: .2rem;">Historial y Custodias de Servicios</h3>
+          <p class="legend" style="margin: 0;">Los créditos quedan en custodia: el proveedor marca el fin y el cliente confirma para liberar los fondos.</p>
+        </div>
+        <div class="history-filter-buttons" role="group" aria-label="Filtrar historial">
+          <button type="button" id="filter-my-services" class="active">Mis servicios</button>
+          <button type="button" id="filter-all-services">Historial completo</button>
+        </div>
+      </div>
+
       <div style="overflow-x: auto;">
         <table id="escrow-table">
           <thead>
             <tr>
               <th>ID</th>
               <th>Servicio</th>
-              <th>Rol (Cliente / Proveedor)</th>
-              <th>Monto en Custodia</th>
+              <th>Proveedor</th>
+              <th>Cliente</th>
+              <th>Monto</th>
               <th>Estado</th>
               <th>Acción</th>
             </tr>
           </thead>
           <tbody id="escrow-list-body">
             <tr>
-              <td colspan="6" style="text-align: center; color: #64748b;">No hay contrataciones en custodia actualmente.</td>
+              <td colspan="7" style="text-align: center; color: #64748b;">No hay registros de servicios todavía.</td>
             </tr>
           </tbody>
         </table>
