@@ -155,13 +155,18 @@
       <div class="history-filter-bar">
         <div>
           <h3 style="margin-bottom: .2rem;">Historial y Custodias de Servicios</h3>
-          <p class="legend" style="margin: 0;">Filtrá por participación o por estado del servicio.</p>
+          <p class="legend" style="margin: 0;">Filtrá por alcance, rol (que brindo o que me brindan) o estado.</p>
         </div>
         <div class="history-filter-controls">
-          <div class="history-filter-buttons" role="group" aria-label="Filtrar por usuario">
+          <div class="history-filter-buttons" role="group" aria-label="Filtrar por alcance">
             <button type="button" id="filter-my-services" class="active">Mis servicios</button>
             <button type="button" id="filter-all-services">Historial completo</button>
           </div>
+          <select id="filter-service-role" class="history-status-select" aria-label="Filtrar por rol">
+            <option value="all">Todos los roles</option>
+            <option value="provider">Que brindo (Proveedor)</option>
+            <option value="client">Que me brindan (Cliente)</option>
+          </select>
           <select id="filter-service-status" class="history-status-select" aria-label="Filtrar por estado">
             <option value="all">Todos los estados</option>
             <option value="1">En Progreso (Custodia)</option>

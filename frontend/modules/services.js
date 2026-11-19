@@ -5,6 +5,7 @@ import { executeTransaction } from "../transactions.js";
 let contract = null;
 let userAccount = null;
 let historyFilterMode = "mine";   // "mine" | "all"
+let historyRoleFilter = "all";    // "all" | "provider" | "client"
 let historyStatusFilter = "all";  // "all" | "1" | "2" | "3" | "4"
 
 function shortAddr(addr) {
@@ -46,6 +47,7 @@ export async function initServicesModule(arg1, arg2) {
 function setupHistoryFilterControls() {
     const btnMine = document.getElementById("filter-my-services");
     const btnAll = document.getElementById("filter-all-services");
+    const roleSelect = document.getElementById("filter-service-role");
     const statusSelect = document.getElementById("filter-service-status");
 
     if (btnMine && !btnMine.dataset.listenerAttached) {
@@ -64,6 +66,14 @@ function setupHistoryFilterControls() {
             historyFilterMode = "all";
             btnAll.classList.add("active");
             if (btnMine) btnMine.classList.remove("active");
+            await loadServices();
+        });
+    }
+
+    if (roleSelect && !roleSelect.dataset.listenerAttached) {
+        roleSelect.dataset.listenerAttached = "true";
+        roleSelect.addEventListener("change", async (e) => {
+            historyRoleFilter = e.target.value;
             await loadServices();
         });
     }
@@ -186,17 +196,22 @@ async function loadServices() {
                 container.appendChild(card);
             }
 
-            // 2. Historial y Custodias (filtrado por usuario y por estado)
+            // 2. Historial y Custodias (filtrado por alcance, rol y estado)
             const isInvolved = isMyService || isMyClientContract;
-            const matchesUserFilter =
+            const matchesScopeFilter =
                 historyFilterMode === "all"
                     ? status >= 1
                     : status >= 1 && isInvolved;
 
+            const matchesRoleFilter =
+                historyRoleFilter === "all" ||
+                (historyRoleFilter === "provider" && isMyService) ||
+                (historyRoleFilter === "client" && isMyClientContract);
+
             const matchesStatusFilter =
                 historyStatusFilter === "all" || status === Number(historyStatusFilter);
 
-            if (matchesUserFilter && matchesStatusFilter) {
+            if (matchesScopeFilter && matchesRoleFilter && matchesStatusFilter) {
                 historyRowsCount++;
                 let actionHtml = `<span style="color: #64748b; font-size: 0.8rem;">-</span>`;
 
@@ -251,12 +266,12 @@ async function loadServices() {
         }
 
         if (escrowTableBody) {
-            const emptyMsg =
-                historyStatusFilter !== "all"
-                    ? "No hay servicios que coincidan con el estado seleccionado."
-                    : historyFilterMode === "all"
-                        ? "No hay servicios contratados o finalizados en el barrio todavía."
-                        : "No tenés servicios contratados o en custodia actualmente.";
+            let emptyMsg = "No tenés servicios contratados o en custodia actualmente.";
+            if (historyStatusFilter !== "all" || historyRoleFilter !== "all") {
+                emptyMsg = "No hay servicios que coincidan con los filtros seleccionados.";
+            } else if (historyFilterMode === "all") {
+                emptyMsg = "No hay servicios contratados o finalizados en el barrio todavía.";
+            }
 
             escrowTableBody.innerHTML = historyRowsCount > 0
                 ? historyHtml
