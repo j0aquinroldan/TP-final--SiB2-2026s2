@@ -154,3 +154,42 @@ export const SOLAR_GENERATOR_ABI = [
       "function lastClaim(address) view returns (uint256)", // opcional, para saber si el reloj ya inició
 
 ]
+
+export function getExplorerBaseUrl(chainId = CONFIG.chainId) {
+  return chainId === 11155111
+    ? "https://sepolia.etherscan.io"
+    : "https://etherscan.io";
+}
+
+export function getAddressExplorerUrl(address, chainId = CONFIG.chainId) {
+  if (!address) return null;
+  return `${getExplorerBaseUrl(chainId)}/address/${address}`;
+}
+
+// Mapeo declarativo de contratos por sección (siempre lee las direcciones desde ADDRESSES en tiempo de ejecución)
+export const SECTION_CONTRACTS = {
+  energy: [
+    "EnergyToken",
+    "EnergyMarket",
+    "SolarGenerator",
+    "QRVerificationNode",
+  ],
+  governance: [
+    "CommunityDAO",
+    "AccessManager",
+  ],
+  certificates: [
+    "GreenCertificate",
+    "EnergyToken",
+  ],
+  services: [
+    "CommunityCredit",
+  ],
+  inspector: [
+    "QRVerificationNode",
+    "AccessManager",
+  ],
+  onboarding: [
+    "AccessManager",
+  ],
+};

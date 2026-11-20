@@ -1,6 +1,7 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { ADDRESSES, ABI } from "../contracts.js";
 import { executeTransaction } from "../transactions.js";
+import { renderSectionContractsFooter } from "./contractLinks.js";
 
 let contract = null;
 let userAccount = null;
@@ -100,6 +101,7 @@ async function updateBalance() {
         const normalizedBalance = Number(formatted).toFixed(2);
 
         balanceDiv.innerText = `${normalizedBalance} CCREDIT`;
+        renderSectionContractsFooter(document.getElementById("panel-services") || container.closest("section"), "services");
     } catch (err) {
         console.error("Error al obtener saldo de CCREDIT:", err);
     }

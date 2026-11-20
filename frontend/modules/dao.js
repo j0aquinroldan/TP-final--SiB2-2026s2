@@ -1,5 +1,6 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { executeTransaction } from "../transactions.js";
+import { renderSectionContractsFooter } from "./contractLinks.js";
 
 export async function initDAOModule(state) {
     const proposalsContainer = document.getElementById("proposals-container");
@@ -88,6 +89,7 @@ export async function initDAOModule(state) {
 
         html += '</div>';
         proposalsContainer.innerHTML = html;
+        renderSectionContractsFooter(document.getElementById("panel-governance") || proposalsContainer.closest("section"), "governance");
 
         // 4. Listener para crear nueva propuesta
         const btnCreate = document.getElementById("btn-create-proposal");
