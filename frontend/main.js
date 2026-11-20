@@ -188,7 +188,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const provider = new ethers.BrowserProvider(window.ethereum);
             const signer = await provider.getSigner();
 
-            // Los ABIs viven en contracts.js (única fuente de verdad)
+            // Los ABIs viven en contracts.js
             window.state = {
                 account: address,
                 signer: signer,
@@ -225,7 +225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 await initCertificatesModule(window.state);
                 await initServicesModule(provider, signer);
             } catch (err) {
-                console.error("Error al inicializar DAO o Certificados:", err);
+                console.error("Error al inicializar DAO, Certificados o Servicios:", err);
             }
         }
     }

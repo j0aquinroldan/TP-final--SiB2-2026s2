@@ -10,7 +10,7 @@ export const ADDRESSES = {
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
   CommunityDAO: "0xcD3f6FdCE4E7110F2dE7A10A56689314f548B576",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
-  CommunityCredit: "0xD4F803d27A8215EFf10Ff79A89EF03ff6cd503AC",
+  CommunityCredit: "0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -87,31 +87,45 @@ export const ABI = {
     "function devices(bytes32 deviceHash) view returns (address producer, bool certified)",
   ],
   CommunityCredit: [
-    // Funciones del contrato / ERC20
+    // Constructor & ERC20 estándar
     "constructor(uint256 initialSupply)",
+    "function name() view returns (string)",
+    "function symbol() view returns (string)",
+    "function decimals() view returns (uint8)",
+    "function totalSupply() view returns (uint256)",
+    "function balanceOf(address account) view returns (uint256)",
+    "function allowance(address owner, address spender) view returns (uint256)",
     "function approve(address spender, uint256 value) returns (bool)",
     "function transfer(address to, uint256 value) returns (bool)",
     "function transferFrom(address from, address to, uint256 value) returns (bool)",
+
+    // Ownable
+    "function owner() view returns (address)",
     "function mint(address to, uint256 amount)",
     "function renounceOwnership()",
     "function transferOwnership(address newOwner)",
 
-    // Funciones del Marketplace de Servicios
+    // Estado y lectura de servicios
+    "function serviceCounter() view returns (uint256)",
+    "function services(uint256) view returns (uint256 id, address provider, string category, string description, uint256 price, uint8 status, address client)",
+
+    // Acciones del Banco de Tiempo / Servicios
     "function publishService(string category, string description, uint256 price)",
     "function hireService(uint256 serviceId)",
-    "function completeService(uint256 serviceId)",
+    "function markServiceCompletedByProvider(uint256 serviceId)",
+    "function confirmServiceCompletionByClient(uint256 serviceId)",
     "function cancelService(uint256 serviceId)",
+    "function refundServiceByClient(uint256 serviceId)",
 
-    // Getters y variables de lectura
-    "function allowance(address owner, address spender) view returns (uint256)",
-    "function balanceOf(address account) view returns (uint256)",
-    "function decimals() view returns (uint8)",
-    "function name() view returns (string)",
-    "function owner() view returns (address)",
-    "function symbol() view returns (string)",
-    "function totalSupply() view returns (uint256)",
-    "function serviceCounter() view returns (uint256)",
-    "function services(uint256) view returns (uint256 id, address provider, string category, string description, uint256 price, uint8 status, address client)"
+    // Eventos
+    "event Transfer(address indexed from, address indexed to, uint256 value)",
+    "event Approval(address indexed owner, address indexed spender, uint256 value)",
+    "event OwnershipTransferred(address indexed previousOwner, address indexed newOwner)",
+    "event ServiceCreated(uint256 indexed id, address indexed provider, uint256 price, string category)",
+    "event ServiceHired(uint256 indexed id, address indexed client)",
+    "event ProviderMarkedCompleted(uint256 indexed id, address indexed provider)",
+    "event ServiceCompleted(uint256 indexed id, address indexed provider, address indexed client)",
+    "event ServiceCancelled(uint256 indexed serviceId, address indexed actor, bool refundedClient)"
   ]
 };
 

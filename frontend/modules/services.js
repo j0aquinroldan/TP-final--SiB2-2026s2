@@ -1,14 +1,19 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
-import { ADDRESSES, ABI } from "../contracts.js"; // Importamos por si acaso se necesita instanciar de forma independiente
+import { ADDRESSES, ABI } from "../contracts.js";
 import { executeTransaction } from "../transactions.js";
 
 let contract = null;
 let userAccount = null;
+let historyFilterMode = "mine";   // "mine" | "all"
+let historyRoleFilter = "all";    // "all" | "provider" | "client"
+let historyStatusFilter = "all";  // "all" | "1" | "2" | "3" | "4"
+
+function shortAddr(addr) {
+    if (!addr || addr === ethers.ZeroAddress) return "-";
+    return `${addr.substring(0, 6)}...${addr.substring(addr.length - 4)}`;
+}
 
 export async function initServicesModule(arg1, arg2) {
-    console.log("Inicializando módulo de Servicios Barriales y Banco de Tiempo...");
-    
-    // Compatibilidad flexible: si arg1 es el objeto state o si son (provider, signer)
     if (arg1 && arg1.contracts && arg1.contracts.CommunityCredit) {
         contract = arg1.contracts.CommunityCredit;
         userAccount = arg1.account;
@@ -24,17 +29,61 @@ export async function initServicesModule(arg1, arg2) {
         return;
     }
 
-    // 1. Cargar saldo del usuario
+    setupHistoryFilterControls();
+    // Cargar saldo del usuario
     await updateBalance();
 
-    // 2. Cargar listado de servicios publicados
+    // Cargar listado de servicios publicados
     await loadServices();
 
-    // 3. Configurar formulario de publicación (si no se ha configurado antes)
+    // Configurar formulario de publicación (si no se ha configurado antes)
     const form = document.getElementById("publish-service-form");
     if (form && !form.dataset.listenerAttached) {
         form.dataset.listenerAttached = "true";
         form.addEventListener("submit", handlePublishService);
+    }
+}
+
+function setupHistoryFilterControls() {
+    const btnMine = document.getElementById("filter-my-services");
+    const btnAll = document.getElementById("filter-all-services");
+    const roleSelect = document.getElementById("filter-service-role");
+    const statusSelect = document.getElementById("filter-service-status");
+
+    if (btnMine && !btnMine.dataset.listenerAttached) {
+        btnMine.dataset.listenerAttached = "true";
+        btnMine.addEventListener("click", async () => {
+            historyFilterMode = "mine";
+            btnMine.classList.add("active");
+            if (btnAll) btnAll.classList.remove("active");
+            await loadServices();
+        });
+    }
+
+    if (btnAll && !btnAll.dataset.listenerAttached) {
+        btnAll.dataset.listenerAttached = "true";
+        btnAll.addEventListener("click", async () => {
+            historyFilterMode = "all";
+            btnAll.classList.add("active");
+            if (btnMine) btnMine.classList.remove("active");
+            await loadServices();
+        });
+    }
+
+    if (roleSelect && !roleSelect.dataset.listenerAttached) {
+        roleSelect.dataset.listenerAttached = "true";
+        roleSelect.addEventListener("change", async (e) => {
+            historyRoleFilter = e.target.value;
+            await loadServices();
+        });
+    }
+
+    if (statusSelect && !statusSelect.dataset.listenerAttached) {
+        statusSelect.dataset.listenerAttached = "true";
+        statusSelect.addEventListener("change", async (e) => {
+            historyStatusFilter = e.target.value;
+            await loadServices();
+        });
     }
 }
 
@@ -49,7 +98,7 @@ async function updateBalance() {
         
         // Redondeamos a 2 decimales
         const normalizedBalance = Number(formatted).toFixed(2);
-        
+
         balanceDiv.innerText = `${normalizedBalance} CCREDIT`;
     } catch (err) {
         console.error("Error al obtener saldo de CCREDIT:", err);
@@ -63,28 +112,35 @@ async function loadServices() {
 
     container.innerHTML = "<p class='legend'>Cargando servicios del barrio...</p>";
     if (escrowTableBody) {
-        escrowTableBody.innerHTML = "<tr><td colspan='6' style='text-align: center; color: #64748b;'>Cargando custodias...</td></tr>";
+        escrowTableBody.innerHTML = "<tr><td colspan='7' style='text-align: center; color: #64748b;'>Cargando historial y custodias...</td></tr>";
     }
 
     try {
         const counter = await contract.serviceCounter();
         const total = Number(counter);
+        const decimals = await contract.decimals();
 
         if (total === 0) {
             container.innerHTML = "<p class='legend'>No hay habilidades o servicios publicados todavía. ¡Sé el primero en publicar uno!</p>";
             if (escrowTableBody) {
-                escrowTableBody.innerHTML = "<tr><td colspan='6' style='text-align: center; color: #64748b;'>No hay contrataciones activas.</td></tr>";
+                escrowTableBody.innerHTML = "<tr><td colspan='7' style='text-align: center; color: #64748b;'>No hay registros de servicios todavía.</td></tr>";
             }
             return;
         }
 
         container.innerHTML = "";
-        let escrowHtml = "";
-        let activeEscrowsFound = false;
+        let historyHtml = "";
+        let historyRowsCount = 0;
 
-        // Estados del enum ServiceStatus: 0 = Available, 1 = InProgress, 2 = Completed, 3 = Cancelled
-        const statusNames = ["Disponible", "En Progreso (Custodia)", "Completado", "Cancelado"];
-        const statusColors = ["#19a974", "#d97706", "#2563eb", "#dc2626"];
+        // 0: Available, 1: InProgress, 2: PendingClientConfirmation, 3: Completed, 4: Cancelled
+        const statusNames = [
+            "Disponible",
+            "En Progreso (Custodia)",
+            "Esperando Conf. Cliente",
+            "Completado",
+            "Cancelado"
+        ];
+        const statusColors = ["#19a974", "#d97706", "#7c3aed", "#2563eb", "#dc2626"];
 
         for (let i = 1; i <= total; i++) {
             const s = await contract.services(i);
@@ -92,15 +148,15 @@ async function loadServices() {
             const provider = s.provider;
             const category = s.category;
             const description = s.description;
-            const price = ethers.formatUnits(s.price, 18); // Asumiendo 18 decimales estándar
+            const price = ethers.formatUnits(s.price, decimals);
             const status = Number(s.status);
             const client = s.client;
 
             const isMyService = provider.toLowerCase() === userAccount.toLowerCase();
-            const isMyClientContract = client.toLowerCase() === userAccount.toLowerCase();
+            const isMyClientContract = client && client.toLowerCase() === userAccount.toLowerCase();
 
-            // 1. Renderizar tarjeta en la grilla si está disponible o en curso
-            if (status === 0 || status === 1) {
+            // 1. Grilla de servicios disponibles / en curso
+            if (status === 0 || status === 1 || status === 2) {
                 const card = document.createElement("div");
                 card.className = "metric";
                 card.style.background = "#fff";
@@ -122,15 +178,17 @@ async function loadServices() {
                     }
                 } else if (status === 1) {
                     actionButtonHtml = `<span style="font-size: 0.8rem; color: #d97706; font-weight: bold;">En Custodia</span>`;
+                } else if (status === 2) {
+                    actionButtonHtml = `<span style="font-size: 0.8rem; color: #7c3aed; font-weight: bold;">Pendiente de Cliente</span>`;
                 }
 
                 card.innerHTML = `
                     <div>
                         <span class="eyebrow">${category}</span>
                         <h4 style="margin: 0.3rem 0; font-size: 1rem;">${description}</h4>
-                        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.5rem;">Proveedor: ${provider.substring(0, 6)}...${provider.substring(38)}</p>
+                        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.5rem;" title="${provider}">Proveedor: ${shortAddr(provider)}</p>
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem; border-top: 1px solid #eedf4; padding-top: 0.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem; border-top: 1px solid #e6edf5; padding-top: 0.5rem;">
                         <strong>${price} CCREDIT</strong>
                         ${actionButtonHtml}
                     </div>
@@ -138,30 +196,68 @@ async function loadServices() {
                 container.appendChild(card);
             }
 
-            // 2. Filtrar para el panel de Custodias (Escrow) si el usuario es cliente o proveedor involucrado
-            if (status === 1 || status === 2) {
-                if (isMyService || isMyClientContract) {
-                    activeEscrowsFound = true;
-                    const roleText = isMyClientContract ? "Cliente" : "Proveedor";
-                    
-                    let escrowAction = "";
-                    if (status === 1) {
-                        escrowAction = `<button onclick="window.completeServiceAction(${id})" style="background: #19a974; padding: 0.3rem 0.6rem; font-size: 0.8rem;">Confirmar Fin</button>`;
-                    } else {
-                        escrowAction = `<span style="color: #19a974; font-weight: bold;">Liberado ✓</span>`;
-                    }
+            // 2. Historial y Custodias (filtrado por alcance, rol y estado)
+            const isInvolved = isMyService || isMyClientContract;
+            const matchesScopeFilter =
+                historyFilterMode === "all"
+                    ? status >= 1
+                    : status >= 1 && isInvolved;
 
-                    escrowHtml += `
-                        <tr>
-                            <td>#${id}</td>
-                            <td>${category}: ${description}</td>
-                            <td><span style="background: #e8f1f8; color: #1769aa; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem;">${roleText}</span></td>
-                            <td>${price} CCREDIT</td>
-                            <td><span style="color: ${statusColors[status]}; font-weight: bold;">${statusNames[status]}</span></td>
-                            <td>${escrowAction}</td>
-                        </tr>
-                    `;
+            const matchesRoleFilter =
+                historyRoleFilter === "all" ||
+                (historyRoleFilter === "provider" && isMyService) ||
+                (historyRoleFilter === "client" && isMyClientContract);
+
+            const matchesStatusFilter =
+                historyStatusFilter === "all" || status === Number(historyStatusFilter);
+
+            if (matchesScopeFilter && matchesRoleFilter && matchesStatusFilter) {
+                historyRowsCount++;
+                let actionHtml = `<span style="color: #64748b; font-size: 0.8rem;">-</span>`;
+
+                if (status === 1) {
+                    if (isMyService) {
+                        actionHtml = `
+                            <button onclick="window.providerCompleteServiceAction(${id})" style="background: #d97706; padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+                                Marcar Terminado
+                            </button>`;
+                    } else if (isMyClientContract) {
+                        actionHtml = `
+                            <button onclick="window.refundServiceAction(${id})" style="background: #dc2626; padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+                                Reembolsar
+                            </button>`;
+                    }
+                } else if (status === 2) {
+                    if (isMyClientContract) {
+                        actionHtml = `
+                            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                                <button onclick="window.clientConfirmServiceAction(${id})" style="background: #19a974; padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+                                    Confirmar y Liberar
+                                </button>
+                                <button onclick="window.refundServiceAction(${id})" style="background: #dc2626; padding: 0.3rem 0.5rem; font-size: 0.75rem;">
+                                    Reembolsar
+                                </button>
+                            </div>`;
+                    } else if (isMyService) {
+                        actionHtml = `<span style="color: #7c3aed; font-size: 0.8rem; font-weight: bold;">Esperando cliente...</span>`;
+                    }
+                } else if (status === 3) {
+                    actionHtml = `<span style="color: #19a974; font-weight: bold;">Liberado ✓</span>`;
+                } else if (status === 4) {
+                    actionHtml = `<span style="color: #dc2626; font-size: 0.8rem;">Cancelado / Reembolsado</span>`;
                 }
+
+                historyHtml += `
+                    <tr>
+                        <td>#${id}</td>
+                        <td>${category}: ${description}</td>
+                        <td title="${provider}">${shortAddr(provider)}${isMyService ? " <strong>(Vos)</strong>" : ""}</td>
+                        <td title="${client}">${shortAddr(client)}${isMyClientContract ? " <strong>(Vos)</strong>" : ""}</td>
+                        <td>${price} CCREDIT</td>
+                        <td><span style="color: ${statusColors[status]}; font-weight: bold;">${statusNames[status]}</span></td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
             }
         }
 
@@ -170,9 +266,17 @@ async function loadServices() {
         }
 
         if (escrowTableBody) {
-            escrowTableBody.innerHTML = activeEscrowsFound ? escrowHtml : "<tr><td colspan='6' style='text-align: center; color: #64748b;'>No tienes contrataciones en custodia actualmente.</td></tr>";
-        }
+            let emptyMsg = "No tenés servicios contratados o en custodia actualmente.";
+            if (historyStatusFilter !== "all" || historyRoleFilter !== "all") {
+                emptyMsg = "No hay servicios que coincidan con los filtros seleccionados.";
+            } else if (historyFilterMode === "all") {
+                emptyMsg = "No hay servicios contratados o finalizados en el barrio todavía.";
+            }
 
+            escrowTableBody.innerHTML = historyRowsCount > 0
+                ? historyHtml
+                : `<tr><td colspan='7' style='text-align: center; color: #64748b;'>${emptyMsg}</td></tr>`;
+        }
     } catch (err) {
         console.error("Error al cargar servicios:", err);
         container.innerHTML = "<p class='legend' style='color: red;'>Error al cargar el listado de servicios.</p>";
@@ -187,7 +291,9 @@ async function handlePublishService(e) {
 
     if (!category || !description || !priceInput) return;
 
-    const price = ethers.parseUnits(priceInput, 18);
+    const decimals = await contract.decimals();
+    const price = ethers.parseUnits(priceInput, decimals);
+
     await executeTransaction({
         title: "Publicar servicio barrial",
         description: "Se registrará una nueva publicación de tu habilidad o servicio en el contrato CommunityCredit.",
@@ -209,6 +315,7 @@ async function handlePublishService(e) {
 window.hireServiceAction = async function(serviceId) {
     const service = await contract.services(serviceId);
     const price = service.price;
+    const decimals = await contract.decimals();
     const contractAddress = await contract.getAddress();
     const allowance = await contract.allowance(userAccount, contractAddress);
 
@@ -218,7 +325,7 @@ window.hireServiceAction = async function(serviceId) {
             description: "Debés autorizar al contrato CommunityCredit a mover el monto necesario para contratar el servicio.",
             details: [
                 { label: "Servicio", value: `#${serviceId}` },
-                { label: "Monto", value: `${ethers.formatUnits(price, 18)} CCREDIT` }
+                { label: "Monto", value: `${ethers.formatUnits(price, decimals)} CCREDIT` }
             ],
             createTransaction: () => contract.approve(contractAddress, price)
         });
@@ -227,10 +334,10 @@ window.hireServiceAction = async function(serviceId) {
 
     await executeTransaction({
         title: "Contratar servicio",
-        description: "Se contratará el servicio y se bloquearán los CCREDIT en custodia hasta confirmar su finalización.",
+        description: "Se contratará el servicio y se bloquearán los CCREDIT en custodia hasta la doble confirmación.",
         details: [
             { label: "Servicio", value: `#${serviceId}` },
-            { label: "Monto retenido", value: `${ethers.formatUnits(price, 18)} CCREDIT` }
+            { label: "Monto retenido", value: `${ethers.formatUnits(price, decimals)} CCREDIT` }
         ],
         createTransaction: () => contract.hireService(serviceId),
         onConfirmed: async () => {
@@ -240,12 +347,38 @@ window.hireServiceAction = async function(serviceId) {
     });
 };
 
-window.completeServiceAction = async function(serviceId) {
+window.providerCompleteServiceAction = async function(serviceId) {
     await executeTransaction({
-        title: "Confirmar finalización",
-        description: "Confirmarás que el servicio fue realizado. El contrato liberará los CCREDIT retenidos al proveedor.",
+        title: "Marcar servicio como terminado (Proveedor)",
+        description: "Informarás que terminaste el trabajo. Luego el cliente deberá confirmar para liberar los fondos.",
         details: [{ label: "Servicio", value: `#${serviceId}` }],
-        createTransaction: () => contract.completeService(serviceId),
+        createTransaction: () => contract.markServiceCompletedByProvider(serviceId),
+        onConfirmed: async () => {
+            await updateBalance();
+            await loadServices();
+        }
+    });
+};
+
+window.clientConfirmServiceAction = async function(serviceId) {
+    await executeTransaction({
+        title: "Confirmar finalización y liberar fondos (Cliente)",
+        description: "Confirmás que el servicio se completó y liberás los CCREDIT en custodia hacia el proveedor.",
+        details: [{ label: "Servicio", value: `#${serviceId}` }],
+        createTransaction: () => contract.confirmServiceCompletionByClient(serviceId),
+        onConfirmed: async () => {
+            await updateBalance();
+            await loadServices();
+        }
+    });
+};
+
+window.refundServiceAction = async function(serviceId) {
+    await executeTransaction({
+        title: "Reembolsar servicio en custodia",
+        description: "Se cancelará el servicio en curso y se devolverán los CCREDIT retenidos a tu wallet de cliente.",
+        details: [{ label: "Servicio", value: `#${serviceId}` }],
+        createTransaction: () => contract.refundServiceByClient(serviceId),
         onConfirmed: async () => {
             await updateBalance();
             await loadServices();
