@@ -1,5 +1,6 @@
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { executeTransaction } from "../transactions.js";
+import { renderSectionContractsFooter } from "./contractLinks.js";
 
 export async function initCertificatesModule(state) {
     const galleryContainer = document.getElementById("nft-gallery-container");

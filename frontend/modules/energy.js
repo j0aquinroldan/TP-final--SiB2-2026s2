@@ -3,6 +3,7 @@ import { ABI, ADDRESSES } from "../contracts.js";
 import { createMeterQrPayload } from "./qr.js";
 import { revokeProducer } from "./roles.js";
 import { executeTransaction } from "../transactions.js";
+import { renderSectionContractsFooter } from "./contractLinks.js";
 
 const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
@@ -48,7 +49,8 @@ function renderMeterQr(root, account) {
 export async function render(root) {
   const { EnergyToken: token, EnergyMarket: market, SolarGenerator: generator } = window.state.contracts;
   const me = window.state.account;
-  const verifier = new ethers.Contract(await token.verifier(), ABI.Verifier, window.state.signer);
+  const verifierAddress = await token.verifier();
+  const verifier = new ethers.Contract(verifierAddress, ABI.Verifier, window.state.signer);
   const [balance, certified, count] = await Promise.all([
     token.balanceOf(me),
     verifier.isCertified(me),
@@ -118,6 +120,11 @@ export async function render(root) {
     </section>`;
 
   if (!certified) renderMeterQr(root, me);
+
+  const panelEnergy = document.getElementById("panel-energy") || root.closest("section") || root;
+  renderSectionContractsFooter(panelEnergy, "energy", {
+    extraContracts: verifierAddress ? [{ key: "TokenVerifier", name: `Verifier (${verifierAddress.slice(0, 6)}…${verifierAddress.slice(-4)})`, address: verifierAddress }] : [],
+  });
 
   const amount = (selector) => BigInt(root.querySelector(selector).value || 0);
   const refresh = () => render(root);

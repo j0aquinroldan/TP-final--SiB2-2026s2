@@ -6,6 +6,7 @@ import { initCertificatesModule } from "./modules/certificates.js";
 import { initServicesModule } from './modules/services.js';
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
+import { renderAllSectionFooters } from "./modules/contractLinks.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
     const btnConnect = document.getElementById("btn-connect");
@@ -27,6 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let qrScanHandled = false;
 
     await refreshUserInterface();
+    renderAllSectionFooters();
     document.querySelectorAll("[data-tab]").forEach((button) => {
         button.addEventListener("click", () => activateTab(button.dataset.tab));
     });
