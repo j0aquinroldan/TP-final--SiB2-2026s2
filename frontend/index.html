@@ -61,7 +61,7 @@
     .history-filter-buttons button { background: #e8f1f8; color: #1769aa; padding: .4rem .75rem; font-size: .85rem; }
     .history-filter-buttons button.active { background: #1769aa; color: #fff; }
     .history-status-select { padding: .4rem .6rem; border: 1px solid #cbd5e1; border-radius: 7px; font-size: .85rem; color: #172033; background: #fff; }
-    #qr-reader { max-width: 420px; margin: .75rem 0; }
+    #qr-reader, #asset-qr-reader { max-width: 420px; margin: .75rem 0; }
     #qr-reader video { border-radius: 8px; }
     .section-contracts-footer { margin-top: 1.25rem; padding-top: .85rem; border-top: 1px dashed #d8e2ef; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .85rem; font-size: .82rem; color: #52607a; }
     .section-contracts-label { font-weight: 600; color: #334155; }
@@ -108,6 +108,7 @@
     <button type="button" role="tab" data-tab="governance">Gobernanza</button>
     <button type="button" role="tab" data-tab="certificates">Certificados</button>
     <button type="button" role="tab" data-tab="services">Servicios</button>
+    <button type="button" role="tab" data-tab="reservations">Reservas</button>
     <button type="button" role="tab" data-tab="inspector" id="inspector-tab" style="display:none;">Inspector</button>
   </nav>
 
@@ -208,6 +209,53 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <section id="panel-reservations" class="tab-panel" role="tabpanel">
+      <h2>Reservas de activos comunitarios</h2>
+      <p class="legend">Escaneá el QR de una herramienta o espacio para identificarlo y reservar un slot disponible.</p>
+
+      <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
+        <h3>Identificar y reservar</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:.6rem; align-items:center;">
+          <label>Activo
+            <select id="reservation-asset" style="padding:.5rem; border:1px solid #cbd5e1; border-radius:6px;"></select>
+          </label>
+          <label>Fecha y hora
+            <input id="reservation-slot-date" type="datetime-local" required style="width: 13rem;">
+          </label>
+          <input id="reservation-slot" type="hidden">
+          <input id="reservation-qr-hash" type="hidden">
+          <button type="button" id="reserve-asset-button">Reservar</button>
+          <button type="button" id="cancel-reservation-button" style="background:#dc2626;">Cancelar reserva</button>
+        </div>
+        <div style="margin-top:.75rem;">
+          <button type="button" id="start-asset-scanner">Leer QR del activo</button>
+          <button type="button" id="stop-asset-scanner" style="display:none;">Cerrar cámara</button>
+          <div id="asset-qr-reader" hidden></div>
+          <p id="asset-qr-status" class="legend"></p>
+        </div>
+      </div>
+
+      <div id="reservations-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));"></div>
+
+      <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
+        <h3>Proponer un nuevo activo OPEN</h3>
+        <p class="legend">La creación se envía como acción de la DAO y requiere quórum. El QR se genera después de ejecutar la propuesta.</p>
+        <form id="create-asset-proposal-form" style="display:flex; flex-wrap:wrap; gap:.6rem; align-items:center;">
+          <input id="asset-uri" type="text" placeholder="URI o descripción del activo" style="width:16rem;" required>
+          <input id="asset-device-identifier" type="text" placeholder="Identificador (ej. taladro-01)" style="width:17rem;" required>
+          <input id="asset-slot-duration" type="number" min="1" step="1" placeholder="Duración" style="width:8rem;" required>
+          <select id="asset-slot-unit" style="padding:.5rem; border:1px solid #cbd5e1; border-radius:6px;" required>
+            <option value="60">minutos</option>
+            <option value="3600">horas</option>
+            <option value="86400">días</option>
+          </select>
+          <button type="submit">Crear propuesta DAO</button>
+        </form>
+        <p id="asset-device-hash-preview" class="legend"></p>
+        <p id="create-asset-proposal-status" class="legend"></p>
       </div>
     </section>
 

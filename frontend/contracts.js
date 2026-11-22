@@ -5,12 +5,13 @@ export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
   EnergyToken:  "0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C",
   EnergyMarket: "0xc9F46FBA814F919e3E5cbe9502f57dc7926aeb49",
-  AccessManager: "0xfa1BE135Aa88E98348E778c6464821A05B6348b1",
+  AccessManager: "0x9Bf2Bf820Ca351B87c9AC82C842cd70214aDdB3A",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
-  CommunityDAO: "0xcD3f6FdCE4E7110F2dE7A10A56689314f548B576",
+  CommunityDAO: "0xAEf02348Cf39d93d77EB179358D8269Ca51F1c8b",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
   CommunityCredit: "0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D",
+  SharedAsset: "0x3F054350B176Dc26c029e07494ba34d88a4dbC81",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -70,13 +71,34 @@ export const ABI = {
 
     // Funciones principales de la DAO
     "function createProposal(string description) returns (uint256)",
+    "function createProposalWithAction(string description,address target,uint256 value,bytes data) returns (uint256)",
     "function vote(uint256 proposalId)",
     "function executeProposal(uint256 proposalId)",
     "function cancelProposal(uint256 proposalId)",
 
     // Funciones de ayuda (helpers) para el frontend
     "function hasMemberVoted(uint256 proposalId, address member) view returns (bool)",
-    "function getState(uint256 proposalId) view returns (string)"
+    "function getState(uint256 proposalId) view returns (string)",
+    "function proposalActions(uint256 proposalId) view returns (address target,uint256 value,bytes data)",
+    "event ProposalActionCreated(uint256 indexed proposalId,address indexed target,uint256 value)"
+  ],
+  SharedAsset: [
+    "function communityDAO() view returns (address)",
+    "function accessManager() view returns (address)",
+    "function nextAssetId() view returns (uint256)",
+    "function assets(uint256) view returns (uint256 assetId,uint8 assetType,string assetUri,bytes32 deviceHash,uint256 slotDuration,uint256 fractionSupply,uint256 fractionPrice,uint256 walletCap,uint256 saleDeadline)",
+    "function assetIdByDeviceHash(bytes32 deviceHash) view returns (uint256)",
+    "function activeReservations(uint256 assetId,address reserver) view returns (uint256)",
+    "function createAsset(uint8 assetType,string assetUri,bytes32 deviceHash,uint256 slotDuration,uint256 fractionSupply,uint256 fractionPrice,uint256 walletCap,uint256 saleDeadline) returns (uint256)",
+    "function reserve(uint256 assetId,uint256 slotId)",
+    "function reserveByHash(bytes32 deviceHash,uint256 slotId)",
+    "function cancelReservation(uint256 assetId,uint256 slotId)",
+    "function getReservation(uint256 assetId,uint256 slotId) view returns (address reserver,uint256 slotId,uint256 assetId)",
+    "function isSlotAvailable(uint256 assetId,uint256 slotId) view returns (bool)",
+    "function uri(uint256 assetId) view returns (string)",
+    "event AssetCreated(uint256 indexed assetId,uint8 indexed assetType,bytes32 indexed deviceHash,string assetUri,uint256 slotDuration)",
+    "event AssetReserved(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)",
+    "event ReservationCancelled(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)"
   ],
   QRVerificationNode: [
     "function accessManager() view returns (address)",
@@ -173,6 +195,7 @@ export const SECTION_CONTRACTS = {
     "EnergyMarket",
     "SolarGenerator",
     "QRVerificationNode",
+    "SharedAsset",
   ],
   governance: [
     "CommunityDAO",
@@ -184,6 +207,11 @@ export const SECTION_CONTRACTS = {
   ],
   services: [
     "CommunityCredit",
+  ],
+  reservations: [
+    "SharedAsset",
+    "CommunityDAO",
+    "AccessManager",
   ],
   inspector: [
     "QRVerificationNode",
