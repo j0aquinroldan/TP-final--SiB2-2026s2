@@ -41,6 +41,14 @@ Reglas actuales:
 cancelReservation(uint256 assetId, uint256 slotId)
 ```
 
+Durante el slot, el titular puede marcar su uso como completado:
+
+```solidity
+completeReservation(uint256 assetId, uint256 slotId)
+```
+
+`getReservation(assetId, slotId)` devuelve `reserver`, `slotId`, `assetId` y `completed`.
+
 Consultas disponibles:
 
 ```solidity
@@ -195,6 +203,12 @@ Si las direcciones actuales de `CommunityDAO` y `CommunityAccessManager` ya est�
 4. Actualizar solo las direcciones/ABI de la DApp cuando se integre la interfaz de reservas.
 
 Si también se redeploya `CommunityDAO`, repetir el bootstrap completo y actualizar `daoContract` en `CommunityAccessManager` antes de desplegar `SharedAssetNFT`.
+
+En `frontend/contracts.js`, configurar `ADDRESSES.CommunityDAO`, `ADDRESSES.SharedAssetNFT` y `CONFIG.reservationEventsFromBlock` con las direcciones nuevas y el bloque de deploy de `SharedAssetNFT`. El historial de "Mis reservas" consulta `AssetReserved` desde ese bloque.
+
+### Identificación de activos por QR en la DApp
+
+La interfaz puede generar un QR para cada activo y leerlo para seleccionar y resaltar su tarjeta. El payload incluye la red, la dirección de `SharedAssetNFT`, el `assetId` y el `deviceHash`; después de validarlo, la DApp lee los datos y la disponibilidad on-chain. Es un identificador público del activo: no crea una reserva ni necesita `QRVerificationNode` o un contrato adicional. El vecino aún elige un slot y firma `reserve(assetId, slotId)`. Si no está presencialmente, puede seleccionar el mismo activo desde la lista.
 
 ## Fuera de esta versión
 

@@ -2,6 +2,25 @@ import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethe
 import { executeTransaction } from "../transactions.js";
 import { renderSectionContractsFooter } from "./contractLinks.js";
 
+let proposalRefreshTimer = null;
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+    })[character]);
+}
+
+function formatCountdown(seconds) {
+    const remaining = Math.max(0, seconds);
+    const minutes = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export async function initDAOModule(state) {
     const proposalsContainer = document.getElementById("proposals-container");
     if (!proposalsContainer) return;
@@ -12,7 +31,7 @@ export async function initDAOModule(state) {
         const CommunityDAO = state.contracts?.CommunityDAO;
 
         if (!CommunityDAO) {
-            throw new Error("El contrato CommunityDAO no está inicializado en state.contracts");
+            throw new Error("Configurá la nueva dirección de CommunityDAO en frontend/contracts.js.");
         }
 
         // 1. Obtenemos el total de propuestas desde el contrato
@@ -37,6 +56,9 @@ export async function initDAOModule(state) {
                 status: stateStr
             });
         }
+        const block = await state.provider.getBlock("latest");
+        if (!block) throw new Error("No se pudo leer el último bloque de la red.");
+        const chainTimestamp = Number(block.timestamp);
 
         // 3. Renderizamos el panel con formulario para crear y listado de propuestas
         let html = `
@@ -66,20 +88,21 @@ export async function initDAOModule(state) {
 
                 html += `
                     <div style="border: 1px solid #ddd; padding: 15px; border-radius: 6px; background: #fff;">
-                        <h4 style="margin-top: 0;">Propuesta #${p.id}: ${p.description}</h4>
-                        <p style="margin: 4px 0;"><strong>Creador:</strong> <small>${p.proposer}</small></p>
+                        <h4 style="margin-top: 0;">Propuesta #${p.id}: ${escapeHtml(p.description)}</h4>
+                        <p style="margin: 4px 0;"><strong>Creador:</strong> <small>${escapeHtml(p.proposer)}</small></p>
                         <p style="margin: 4px 0;"><strong>Votos Base:</strong> ${p.voteCount} / 2 (Quórum mínimo)</p>
                         <p style="margin: 4px 0;"><strong>Cierre de votación:</strong> ${deadlineDate}</p>
+                        <p class="proposal-countdown" ${p.status === "Active" ? `data-active="true" data-deadline="${p.deadline}"` : ""} style="margin: 4px 0;"><strong>Tiempo restante:</strong> ${p.status === "Active" ? formatCountdown(p.deadline - chainTimestamp) : "Votación finalizada"}</p>
                         <p style="margin: 4px 0;"><small>Estado: <strong>${statusBadge}</strong></small></p>
                         
                         <div style="margin-top: 10px; display: flex; gap: 8px;">
                             ${p.status === "Active" ? `
                                 <button class="btn btn-vote" data-id="${p.id}" style="background: #2e7d32; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">
                                     Emitir mi Voto
-                                </` : ``}
+                                </button>` : ``}
                             ${p.status === "Succeeded" ? `
                                 <button class="btn btn-execute" data-id="${p.id}" style="background: #0277bd; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">
-                                    Ejecutar Propuesta
+                                    Ejecutar
                                 </button>` : ``}
                         </div>
                     </div>
@@ -89,6 +112,11 @@ export async function initDAOModule(state) {
 
         html += '</div>';
         proposalsContainer.innerHTML = html;
+        if (proposalRefreshTimer) clearInterval(proposalRefreshTimer);
+        const hasActiveProposals = proposals.some((proposal) => proposal.status === "Active");
+        proposalRefreshTimer = hasActiveProposals
+            ? setInterval(() => refreshProposalCountdowns(state), 3000)
+            : null;
         renderSectionContractsFooter(document.getElementById("panel-governance") || proposalsContainer.closest("section"), "governance");
 
         // 4. Listener para crear nueva propuesta
@@ -140,7 +168,30 @@ export async function initDAOModule(state) {
 
     } catch (error) {
         console.error("Error al cargar propuestas:", error);
-        proposalsContainer.innerHTML = "<p style='color: red;'>Error al conectar con el contrato de la DAO on-chain. Revisa la consola (F12).</p>";
+        proposalsContainer.textContent = error?.message || "Error al conectar con el contrato de la DAO on-chain.";
+        proposalsContainer.style.color = "red";
+    }
+}
+
+async function refreshProposalCountdowns(state) {
+    const countdowns = document.querySelectorAll('.proposal-countdown[data-active="true"]');
+    if (countdowns.length === 0) return;
+    try {
+        const block = await state.provider.getBlock("latest");
+        if (!block) throw new Error("No se pudo leer el último bloque de la red.");
+        const timestamp = Number(block.timestamp);
+        const expired = Array.from(countdowns).some((item) => Number(item.dataset.deadline) <= timestamp);
+        if (expired) {
+            clearInterval(proposalRefreshTimer);
+            proposalRefreshTimer = null;
+            await initDAOModule(state);
+            return;
+        }
+        for (const item of countdowns) {
+            item.innerHTML = `<strong>Tiempo restante:</strong> ${formatCountdown(Number(item.dataset.deadline) - timestamp)}`;
+        }
+    } catch (error) {
+        console.error("No se pudo actualizar la cuenta regresiva de propuestas:", error);
     }
 }
 

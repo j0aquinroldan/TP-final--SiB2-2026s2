@@ -1,5 +1,8 @@
 // ÚNICO lugar a tocar después de cada deploy en Remix: pegar las direcciones.
-export const CONFIG = { chainId: 11155111 }; // 11155111 = Sepolia
+export const CONFIG = {
+  chainId: 11155111, // 11155111 = Sepolia
+  reservationEventsFromBlock: 12204547, // Bloque de deploy de SharedAssetNFT en Sepolia; actualizar al redeployar.
+};
 
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
@@ -8,10 +11,10 @@ export const ADDRESSES = {
   AccessManager: "0x9Bf2Bf820Ca351B87c9AC82C842cd70214aDdB3A",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
-  CommunityDAO: "0xAEf02348Cf39d93d77EB179358D8269Ca51F1c8b",
+  CommunityDAO: "0x349F7B461Be2352DC37f42891a91950AE9FF986E",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
   CommunityCredit: "0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D",
-  SharedAsset: "0x3F054350B176Dc26c029e07494ba34d88a4dbC81",
+  SharedAssetNFT: "0xCd5c0439DE72af602480622053fc3d02b32C1082",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -82,7 +85,7 @@ export const ABI = {
     "function proposalActions(uint256 proposalId) view returns (address target,uint256 value,bytes data)",
     "event ProposalActionCreated(uint256 indexed proposalId,address indexed target,uint256 value)"
   ],
-  SharedAsset: [
+  SharedAssetNFT: [
     "function communityDAO() view returns (address)",
     "function accessManager() view returns (address)",
     "function nextAssetId() view returns (uint256)",
@@ -93,12 +96,14 @@ export const ABI = {
     "function reserve(uint256 assetId,uint256 slotId)",
     "function reserveByHash(bytes32 deviceHash,uint256 slotId)",
     "function cancelReservation(uint256 assetId,uint256 slotId)",
-    "function getReservation(uint256 assetId,uint256 slotId) view returns (address reserver,uint256 slotId,uint256 assetId)",
+    "function completeReservation(uint256 assetId,uint256 slotId)",
+    "function getReservation(uint256 assetId,uint256 slotId) view returns ((address reserver,uint256 slotId,uint256 assetId,bool completed))",
     "function isSlotAvailable(uint256 assetId,uint256 slotId) view returns (bool)",
     "function uri(uint256 assetId) view returns (string)",
     "event AssetCreated(uint256 indexed assetId,uint8 indexed assetType,bytes32 indexed deviceHash,string assetUri,uint256 slotDuration)",
     "event AssetReserved(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)",
-    "event ReservationCancelled(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)"
+    "event ReservationCancelled(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)",
+    "event ReservationCompleted(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)"
   ],
   QRVerificationNode: [
     "function accessManager() view returns (address)",
@@ -195,7 +200,7 @@ export const SECTION_CONTRACTS = {
     "EnergyMarket",
     "SolarGenerator",
     "QRVerificationNode",
-    "SharedAsset",
+    "SharedAssetNFT",
   ],
   governance: [
     "CommunityDAO",
@@ -209,7 +214,7 @@ export const SECTION_CONTRACTS = {
     "CommunityCredit",
   ],
   reservations: [
-    "SharedAsset",
+    "SharedAssetNFT",
     "CommunityDAO",
     "AccessManager",
   ],
