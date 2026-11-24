@@ -32,6 +32,7 @@ contract SharedAssetNFT is ERC1155 {
         address reserver;
         uint256 slotId;
         uint256 assetId;
+        bool completed;
     }
 
     ISharedAssetAccessManager public immutable accessManager;
@@ -55,6 +56,7 @@ contract SharedAssetNFT is ERC1155 {
     );
     event AssetReserved(uint256 indexed assetId, uint256 indexed slotId, address indexed reserver);
     event ReservationCancelled(uint256 indexed assetId, uint256 indexed slotId, address indexed reserver);
+    event ReservationCompleted(uint256 indexed assetId, uint256 indexed slotId, address indexed reserver);
 
     constructor(address dao_, address accessManager_) ERC1155("") {
         require(dao_ != address(0), "SharedAssetNFT: DAO is zero address");
@@ -105,6 +107,8 @@ contract SharedAssetNFT is ERC1155 {
         });
         assetIdByDeviceHash[deviceHash] = assetId;
 
+        // Registro de propiedad comunitaria. El DAO debe poder recibir ERC-1155
+        // (heredar ERC1155Holder), si no este mint revierte con ERC1155InvalidReceiver.
         _mint(communityDAO, assetId, 1, "");
         emit AssetCreated(assetId, assetType, deviceHash, assetUri, slotDuration);
     }
@@ -119,6 +123,7 @@ contract SharedAssetNFT is ERC1155 {
         _reserve(assetId, slotId, msg.sender);
     }
 
+    /// @notice Cancela una reserva cuyo slot todavia no empezo.
     function cancelReservation(uint256 assetId, uint256 slotId) external {
         Reservation storage reservation = _reservations[assetId][slotId];
         require(reservation.reserver == msg.sender, "SharedAssetNFT: Not reservation owner");
@@ -128,6 +133,24 @@ contract SharedAssetNFT is ERC1155 {
         activeReservations[assetId][msg.sender]--;
         delete _reservations[assetId][slotId];
         emit ReservationCancelled(assetId, slotId, msg.sender);
+    }
+
+    /// @notice Da por terminado el uso antes de que acabe el slot. Libera el cupo
+    ///         de reservas activas del vecino. El slot NO se vuelve a abrir.
+    function completeReservation(uint256 assetId, uint256 slotId) external {
+        Reservation storage reservation = _reservations[assetId][slotId];
+        require(reservation.reserver == msg.sender, "SharedAssetNFT: Not reservation owner");
+        require(!reservation.completed, "SharedAssetNFT: Reservation already completed");
+        require(
+            block.timestamp >= _slotStart(assetId, slotId),
+            "SharedAssetNFT: Slot not started, use cancelReservation"
+        );
+        require(block.timestamp < _slotEnd(assetId, slotId), "SharedAssetNFT: Slot already ended");
+
+        reservation.completed = true;
+        _removeReservationSlot(assetId, msg.sender, slotId);
+        activeReservations[assetId][msg.sender]--;
+        emit ReservationCompleted(assetId, slotId, msg.sender);
     }
 
     function getReservation(uint256 assetId, uint256 slotId) external view returns (Reservation memory) {
@@ -157,7 +180,8 @@ contract SharedAssetNFT is ERC1155 {
         _reservations[assetId][slotId] = Reservation({
             reserver: reserver,
             slotId: slotId,
-            assetId: assetId
+            assetId: assetId,
+            completed: false
         });
         _addReservationSlot(assetId, reserver, slotId);
         activeReservations[assetId][reserver]++;
@@ -172,11 +196,17 @@ contract SharedAssetNFT is ERC1155 {
         return slotId * assets[assetId].slotDuration;
     }
 
+    function _slotEnd(uint256 assetId, uint256 slotId) internal view returns (uint256) {
+        return (slotId + 1) * assets[assetId].slotDuration;
+    }
+
+    /// @dev Una reserva vence cuando TERMINA su slot (antes vencia al empezar, lo que
+    ///      borraba reservas en uso). Las completadas ya salieron del tracking.
     function _releaseExpiredReservations(uint256 assetId, address reserver) internal {
         uint256[2] storage slots = _reservationSlots[assetId][reserver];
         for (uint256 i = 0; i < slots.length; i++) {
             uint256 slotId = slots[i];
-            if (slotId != 0 && _slotStart(assetId, slotId) <= block.timestamp) {
+            if (slotId != 0 && _slotEnd(assetId, slotId) <= block.timestamp) {
                 delete _reservations[assetId][slotId];
                 slots[i] = 0;
                 activeReservations[assetId][reserver]--;
