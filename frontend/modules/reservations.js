@@ -4,7 +4,6 @@ import { executeTransaction } from "../transactions.js";
 import { renderSectionContractsFooter } from "./contractLinks.js";
 import { initDAOModule } from "./dao.js";
 
-const SLOTS_TO_SHOW = 8;
 const REFRESH_INTERVAL_MS = 5000;
 const MAX_LOG_BLOCK_SPAN = 9000;
 const ASSET_QR_TYPE = "shared-asset";
@@ -16,9 +15,11 @@ let refreshing = false;
 let selectedAssetId = null;
 let scanner = null;
 let scannerHandled = false;
+const selectedSlotDates = new Map();
 let eventCacheIdentity = "";
 let nextEventScanBlock = null;
 const reservationEventSlots = new Map();
+const reservationTimeElements = new Map();
 
 function formatReservationHistoryError(error) {
     const details = [
@@ -45,6 +46,12 @@ async function queryReservationEvents(fromBlock, toBlock, filter) {
 
 function formatSlot(slotId, duration) {
     return new Date(Number(slotId) * Number(duration) * 1000).toLocaleString();
+}
+
+function dateTimeLocalForTimestamp(timestamp) {
+    const date = new Date(Number(timestamp) * 1000);
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 16);
 }
 
 function formatDuration(seconds) {
@@ -139,27 +146,48 @@ async function renderReservations() {
         return;
     }
 
-    assetsContainer.textContent = "Cargando espacios y herramientas...";
+    if (!assetsContainer.dataset.renderSignature) {
+        assetsContainer.textContent = "Cargando espacios y herramientas...";
+    }
     try {
-        const [assets, timestamp] = await Promise.all([loadAssets(), getChainTimestamp()]);
-        assetsContainer.replaceChildren();
-        if (assets.length === 0) {
-            assetsContainer.textContent = "Todavía no hay espacios ni herramientas registrados.";
-        } else {
-            for (const asset of assets) {
-                await renderAssetCard(assetsContainer, asset, timestamp);
+        const [assets, timestamp, maxAdvance] = await Promise.all([
+            loadAssets(),
+            getChainTimestamp(),
+            state.contracts.SharedAssetNFT.MAX_ADVANCE(),
+        ]);
+        const assetsWithCounts = await Promise.all(assets.map(async (asset) => ({
+            ...asset,
+            activeCount: Number(await state.contracts.SharedAssetNFT.activeReservations(asset.id, state.account)),
+        })));
+        const assetSignature = JSON.stringify(assetsWithCounts.map((asset) => [
+            asset.id, asset.type, asset.name, asset.description, asset.deviceHash, asset.duration, asset.activeCount,
+        ]));
+        if (assetsContainer.dataset.renderSignature !== assetSignature) {
+            delete assetsContainer.dataset.renderSignature;
+            assetsContainer.replaceChildren();
+            if (assetsWithCounts.length === 0) {
+                assetsContainer.textContent = "Todavía no hay espacios ni herramientas registrados.";
+            } else {
+                for (const asset of assetsWithCounts) {
+                    await renderAssetCard(assetsContainer, asset, timestamp, Number(maxAdvance));
+                }
             }
+            assetsContainer.dataset.renderSignature = assetSignature;
+        } else {
+            await refreshSelectedSlotCards(assetsWithCounts, timestamp, Number(maxAdvance));
         }
-        await renderMyReservations(reservationsContainer, timestamp);
+        await renderMyReservations(reservationsContainer, timestamp, assetsWithCounts);
     } catch (error) {
         console.error("Error al cargar los activos compartidos:", error);
-        assetsContainer.textContent = `No se pudieron cargar los activos: ${error?.shortMessage || error?.message || error}`;
+        if (!assetsContainer.dataset.renderSignature) {
+            assetsContainer.textContent = `No se pudieron cargar los activos: ${error?.shortMessage || error?.message || error}`;
+        }
     } finally {
         refreshing = false;
     }
 }
 
-async function renderAssetCard(container, asset, timestamp) {
+async function renderAssetCard(container, asset, timestamp, maxAdvance) {
     const card = document.createElement("article");
     card.className = "metric asset-card";
     card.id = `asset-card-${asset.id}`;
@@ -180,10 +208,9 @@ async function renderAssetCard(container, asset, timestamp) {
     qrButton.addEventListener("click", () => showAssetQr(asset));
     card.appendChild(qrButton);
 
-    const activeCount = Number(await state.contracts.SharedAssetNFT.activeReservations(asset.id, state.account));
     const activeLabel = document.createElement("p");
     activeLabel.className = "legend";
-    activeLabel.textContent = `Tus reservas activas para este activo: ${activeCount}/2`;
+    activeLabel.textContent = `Tus reservas activas para este activo: ${asset.activeCount}/2`;
     card.appendChild(activeLabel);
 
     if (asset.type !== 0) {
@@ -195,41 +222,99 @@ async function renderAssetCard(container, asset, timestamp) {
         return;
     }
 
-    const grid = document.createElement("div");
-    grid.style.display = "grid";
-    grid.style.gap = ".4rem";
     const currentSlot = Math.floor(timestamp / asset.duration);
-    const slotIds = Array.from({ length: SLOTS_TO_SHOW }, (_, index) => currentSlot + index + 2);
-    const availability = await Promise.all(slotIds.map((slotId) =>
-        state.contracts.SharedAssetNFT.isSlotAvailable(asset.id, slotId)
-    ));
-    for (let index = 0; index < slotIds.length; index++) {
-        const slotId = slotIds[index];
-        const row = document.createElement("div");
-        row.style.display = "flex";
-        row.style.justifyContent = "space-between";
-        row.style.alignItems = "center";
-        row.style.gap = ".5rem";
-        const label = document.createElement("span");
-        label.textContent = formatSlot(slotId, asset.duration);
-        const available = availability[index];
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = available ? "Reservar" : "Ocupado";
-        button.disabled = !available;
-        button.addEventListener("click", () => reserveAsset(asset, slotId));
-        row.append(label, button);
-        grid.appendChild(row);
+    const firstAllowedSlot = currentSlot + 2;
+    const lastAllowedSlot = Math.floor((timestamp + maxAdvance) / asset.duration);
+    const picker = document.createElement("div");
+    picker.style.display = "grid";
+    picker.style.gap = ".4rem";
+    const label = document.createElement("label");
+    label.textContent = "Elegí fecha y hora del slot";
+    label.style.display = "grid";
+    label.style.gap = ".35rem";
+    const input = document.createElement("input");
+    input.type = "datetime-local";
+    input.style.width = "min(18rem, 100%)";
+    input.step = String(asset.duration);
+    input.required = true;
+    input.setAttribute("aria-label", `Fecha y hora para reservar ${asset.name}`);
+    const status = document.createElement("p");
+    status.className = "legend slot-availability";
+    const reserveButton = document.createElement("button");
+    reserveButton.type = "button";
+    reserveButton.className = "reserve-slot-button";
+    reserveButton.textContent = "Reservar este slot";
+    reserveButton.disabled = true;
+    label.appendChild(input);
+    picker.append(label, status, reserveButton);
+    card.appendChild(picker);
+
+    if (firstAllowedSlot > lastAllowedSlot) {
+        input.disabled = true;
+        status.textContent = "No hay slots reservables dentro del límite de anticipación del contrato.";
+    } else {
+        input.min = dateTimeLocalForTimestamp(firstAllowedSlot * asset.duration);
+        input.max = dateTimeLocalForTimestamp(lastAllowedSlot * asset.duration);
+        input.value = selectedSlotDates.get(asset.id) || "";
+        input.addEventListener("input", () => {
+            selectedSlotDates.set(asset.id, input.value);
+            reserveButton.disabled = true;
+            status.textContent = "Comprobá la disponibilidad de la fecha elegida.";
+        });
+        input.addEventListener("change", () =>
+            updateSelectedSlotAvailability(asset, input, status, reserveButton, maxAdvance)
+        );
+        reserveButton.addEventListener("click", () =>
+            reserveAsset(asset, Number(input.dataset.slotId), maxAdvance)
+        );
+        if (input.value) {
+            await updateSelectedSlotAvailability(asset, input, status, reserveButton, maxAdvance);
+        } else {
+            status.textContent = `Elegí una fecha entre ${formatSlot(firstAllowedSlot, asset.duration)} y ${formatSlot(lastAllowedSlot, asset.duration)}.`;
+        }
     }
-    card.appendChild(grid);
+
     container.appendChild(card);
 }
 
-async function renderMyReservations(container, timestamp) {
+async function refreshSelectedSlotCards(assets, timestamp, maxAdvance) {
+    const updates = [];
+    for (const asset of assets) {
+        if (asset.type !== 0) continue;
+        const card = document.getElementById(`asset-card-${asset.id}`);
+        const input = card?.querySelector('input[type="datetime-local"]');
+        const status = card?.querySelector(".slot-availability");
+        const reserveButton = card?.querySelector(".reserve-slot-button");
+        if (!input || !status || !reserveButton) continue;
+
+        const firstAllowedSlot = Math.floor(timestamp / asset.duration) + 2;
+        const lastAllowedSlot = Math.floor((timestamp + maxAdvance) / asset.duration);
+        if (firstAllowedSlot > lastAllowedSlot) {
+            input.disabled = true;
+            status.textContent = "No hay slots reservables dentro del límite de anticipación del contrato.";
+            reserveButton.disabled = true;
+            continue;
+        }
+        input.disabled = false;
+        if (document.activeElement !== input) {
+            input.min = dateTimeLocalForTimestamp(firstAllowedSlot * asset.duration);
+            input.max = dateTimeLocalForTimestamp(lastAllowedSlot * asset.duration);
+        }
+        if (!selectedSlotDates.has(asset.id)) continue;
+        updates.push(updateSelectedSlotAvailability(asset, input, status, reserveButton, maxAdvance));
+    }
+    await Promise.all(updates);
+}
+
+async function renderMyReservations(container, timestamp, assets) {
     const summary = document.getElementById("active-reservations-summary");
-    container.replaceChildren();
     if (!state.account) {
-        container.textContent = "Conectá tu wallet para consultar tus reservas.";
+        if (container.textContent !== "Conectá tu wallet para consultar tus reservas.") {
+            container.replaceChildren();
+            container.textContent = "Conectá tu wallet para consultar tus reservas.";
+        }
+        delete container.dataset.renderSignature;
+        reservationTimeElements.clear();
         return;
     }
 
@@ -239,6 +324,8 @@ async function renderMyReservations(container, timestamp) {
             eventCacheIdentity = identity;
             nextEventScanBlock = Number(CONFIG.reservationEventsFromBlock);
             reservationEventSlots.clear();
+            delete container.dataset.renderSignature;
+            reservationTimeElements.clear();
         }
         const latestBlock = await state.provider.getBlockNumber();
         if (nextEventScanBlock <= latestBlock) {
@@ -256,9 +343,8 @@ async function renderMyReservations(container, timestamp) {
             nextEventScanBlock = latestBlock + 1;
         }
 
-        const assets = await loadAssets();
         const assetById = new Map(assets.map((asset) => [asset.id, asset]));
-        let visibleCount = 0;
+        const reservations = [];
         for (const { assetId, slotId } of reservationEventSlots.values()) {
             const raw = await state.contracts.SharedAssetNFT.getReservation(assetId, slotId);
             const reservation = raw.reserver ? raw : raw[0];
@@ -268,44 +354,87 @@ async function renderMyReservations(container, timestamp) {
             if (!asset) continue;
             const start = slotId * asset.duration;
             const end = (slotId + 1) * asset.duration;
-            let status;
-            if (reservation.completed) status = "Completada";
-            else if (timestamp < start) status = "Reservada";
-            else if (timestamp < end) status = "En curso";
-            else status = "Finalizada";
-
-            const card = document.createElement("article");
-            card.className = "metric";
-            const title = document.createElement("h4");
-            title.textContent = `${asset.name} · Slot ${slotId}`;
-            const stateLine = document.createElement("p");
-            stateLine.textContent = `Estado: ${status}`;
-            const timeLine = document.createElement("p");
-            timeLine.className = "legend";
+            const status = reservation.completed
+                ? "Completada"
+                : timestamp < start
+                    ? "Reservada"
+                    : timestamp < end
+                        ? "En curso"
+                        : "Finalizada";
+            let timeLabel;
             if (timestamp < start) {
-                timeLine.textContent = `Comienza en ${formatCountdown(start - timestamp)} · ${formatSlot(slotId, asset.duration)}`;
+                timeLabel = `Comienza en ${formatCountdown(start - timestamp)} · ${formatSlot(slotId, asset.duration)}`;
             } else if (timestamp < end) {
-                timeLine.textContent = `Finaliza en ${formatCountdown(end - timestamp)}`;
+                timeLabel = `Finaliza en ${formatCountdown(end - timestamp)}`;
             } else {
-                timeLine.textContent = `Finalizó el ${formatSlot(slotId + 1, asset.duration)}`;
+                timeLabel = `Finalizó el ${formatSlot(slotId + 1, asset.duration)}`;
             }
-            card.append(title, stateLine, timeLine);
 
-            if (!reservation.completed && timestamp < start) {
-                addReservationAction(card, "Cancelar", "cancelReservation", assetId, slotId);
-            } else if (!reservation.completed && timestamp < end) {
-                addReservationAction(card, "Completar", "completeReservation", assetId, slotId);
-            }
-            container.appendChild(card);
-            visibleCount++;
+            reservations.push({
+                key: `${assetId}:${slotId}`,
+                assetId,
+                slotId,
+                title: `${asset.name} · Slot ${slotId}`,
+                status,
+                timeLabel,
+                action: !reservation.completed && timestamp < start
+                    ? "cancelReservation"
+                    : !reservation.completed && timestamp < end
+                        ? "completeReservation"
+                        : null,
+            });
         }
 
-        if (summary) summary.textContent = "El máximo es de 2 reservas activas por activo.";
-        if (visibleCount === 0) container.textContent = "No hay reservas vigentes ni completadas para esta wallet.";
+        const signature = JSON.stringify([
+            identity,
+            reservations.map(({ key, title, status, action }) => [key, title, status, action]),
+        ]);
+        if (container.dataset.renderSignature !== signature) {
+            container.replaceChildren();
+            reservationTimeElements.clear();
+            if (reservations.length === 0) {
+                container.textContent = "No hay reservas vigentes ni completadas para esta wallet.";
+            } else {
+                for (const reservation of reservations) {
+                    const card = document.createElement("article");
+                    card.className = "metric";
+                    card.dataset.reservationKey = reservation.key;
+                    const title = document.createElement("h4");
+                    title.textContent = reservation.title;
+                    const stateLine = document.createElement("p");
+                    stateLine.textContent = `Estado: ${reservation.status}`;
+                    const timeLine = document.createElement("p");
+                    timeLine.className = "legend";
+                    timeLine.textContent = reservation.timeLabel;
+                    card.append(title, stateLine, timeLine);
+                    reservationTimeElements.set(reservation.key, timeLine);
+                    if (reservation.action === "cancelReservation") {
+                        addReservationAction(card, "Cancelar", reservation.action, reservation.assetId, reservation.slotId);
+                    } else if (reservation.action === "completeReservation") {
+                        addReservationAction(card, "Completar", reservation.action, reservation.assetId, reservation.slotId);
+                    }
+                    container.appendChild(card);
+                }
+            }
+            container.dataset.renderSignature = signature;
+        } else {
+            for (const reservation of reservations) {
+                const timeLine = reservationTimeElements.get(reservation.key);
+                if (timeLine && timeLine.textContent !== reservation.timeLabel) {
+                    timeLine.textContent = reservation.timeLabel;
+                }
+            }
+        }
+        if (summary && summary.textContent !== "El máximo es de 2 reservas activas por activo.") {
+            summary.textContent = "El máximo es de 2 reservas activas por activo.";
+        }
     } catch (error) {
         console.error("Error al consultar el historial de reservas:", error);
-        if (summary) summary.textContent = "";
-        container.textContent = formatReservationHistoryError(error);
+        const message = formatReservationHistoryError(error);
+        if (!container.dataset.renderSignature && container.textContent !== message) {
+            container.textContent = message;
+        }
+        if (summary && summary.textContent !== message) summary.textContent = message;
     }
 }
 
@@ -465,6 +594,55 @@ function setAssetQrStatus(message) {
     if (status) status.textContent = message;
 }
 
+async function updateSelectedSlotAvailability(asset, input, status, reserveButton, maxAdvance) {
+    const selectedTimestamp = new Date(input.value).getTime() / 1000;
+    if (!input.value || !Number.isFinite(selectedTimestamp)) {
+        reserveButton.disabled = true;
+        input.dataset.slotId = "";
+        if (status.textContent !== "Elegí una fecha y hora válidas.") {
+            status.textContent = "Elegí una fecha y hora válidas.";
+        }
+        return;
+    }
+
+    try {
+        const timestamp = await getChainTimestamp();
+        const slotId = Math.floor(selectedTimestamp / asset.duration);
+        const currentSlot = Math.floor(timestamp / asset.duration);
+        if (slotId < currentSlot + 2) {
+            reserveButton.disabled = true;
+            input.dataset.slotId = "";
+            const message = "Elegí un slot desde dos intervalos después del actual.";
+            if (status.textContent !== message) status.textContent = message;
+            return;
+        }
+        if (slotId * asset.duration > timestamp + maxAdvance) {
+            reserveButton.disabled = true;
+            input.dataset.slotId = "";
+            const message = "La fecha supera el límite de anticipación del contrato.";
+            if (status.textContent !== message) status.textContent = message;
+            return;
+        }
+
+        const snappedValue = dateTimeLocalForTimestamp(slotId * asset.duration);
+        if (input.value !== snappedValue) input.value = snappedValue;
+        selectedSlotDates.set(asset.id, input.value);
+        input.dataset.slotId = String(slotId);
+        const available = await state.contracts.SharedAssetNFT.isSlotAvailable(asset.id, slotId);
+        const message = available
+            ? `Disponible: ${formatSlot(slotId, asset.duration)}`
+            : `Ese slot ya está ocupado: ${formatSlot(slotId, asset.duration)}`;
+        if (status.textContent !== message) status.textContent = message;
+        if (reserveButton.disabled === available) reserveButton.disabled = !available;
+    } catch (error) {
+        console.error("No se pudo consultar la disponibilidad del slot:", error);
+        reserveButton.disabled = true;
+        input.dataset.slotId = "";
+        const message = "No se pudo consultar la disponibilidad. Revisá la conexión e intentá nuevamente.";
+        if (status.textContent !== message) status.textContent = message;
+    }
+}
+
 function addReservationAction(card, label, method, assetId, slotId) {
     const button = document.createElement("button");
     button.type = "button";
@@ -483,12 +661,18 @@ function addReservationAction(card, label, method, assetId, slotId) {
     card.appendChild(button);
 }
 
-async function reserveAsset(asset, slotId) {
+async function reserveAsset(asset, slotId, maxAdvance) {
     try {
+        if (!Number.isSafeInteger(slotId) || slotId < 1) {
+            throw new Error("Elegí primero una fecha y hora válidas.");
+        }
         const timestamp = await getChainTimestamp();
         const currentSlot = Math.floor(timestamp / asset.duration);
         if (slotId < currentSlot + 2) {
-            throw new Error("Solo se pueden reservar slots desde dos intervalos después del actual.");
+            throw new Error("Elegí un slot desde dos intervalos después del actual.");
+        }
+        if (slotId * asset.duration > timestamp + maxAdvance) {
+            throw new Error("La fecha supera el límite de anticipación del contrato.");
         }
         const available = await state.contracts.SharedAssetNFT.isSlotAvailable(asset.id, slotId);
         if (!available) throw new Error("Ese slot ya está ocupado.");
@@ -504,6 +688,9 @@ async function reserveAsset(asset, slotId) {
                 const latestTimestamp = await getChainTimestamp();
                 if (slotId < Math.floor(latestTimestamp / asset.duration) + 2) {
                     throw new Error("El slot ya no cumple el requisito de anticipación. Elegí otro slot.");
+                }
+                if (slotId * asset.duration > latestTimestamp + maxAdvance) {
+                    throw new Error("La fecha ya supera el límite de anticipación del contrato.");
                 }
                 if (!(await state.contracts.SharedAssetNFT.isSlotAvailable(asset.id, slotId))) {
                     throw new Error("Slot is already reserved");

@@ -89,6 +89,7 @@ export const ABI = {
     "function communityDAO() view returns (address)",
     "function accessManager() view returns (address)",
     "function nextAssetId() view returns (uint256)",
+    "function MAX_ADVANCE() view returns (uint256)",
     "function assets(uint256) view returns (uint256 assetId,uint8 assetType,string assetUri,bytes32 deviceHash,uint256 slotDuration,uint256 fractionSupply,uint256 fractionPrice,uint256 walletCap,uint256 saleDeadline)",
     "function assetIdByDeviceHash(bytes32 deviceHash) view returns (uint256)",
     "function activeReservations(uint256 assetId,address reserver) view returns (uint256)",
