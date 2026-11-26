@@ -32,7 +32,7 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 ┌──────────────────────────────────┐        ┌──────────────────────────────────┐        ┌──────────────────────────────────┐
 │  1. Micro-red de Energía Clean   │        │     2. Banco de Tiempo P2P       │        │  3. Recursos y Herramientas      │
 ├──────────────────────────────────┤        ├──────────────────────────────────┤        ├──────────────────────────────────┤
-│ • Generación Solar (kWh) simulada      │        │ • Créditos de tiempo social      │        │ • Biblioteca de Herramientas     │
+│ • Generación Solar (kWh) simulada│        │ • Créditos de tiempo social      │        │ • Biblioteca de Herramientas     │
 │ • Mercado P2P de Excedentes      │        │ • Custodia (escrow) de pagos     │        │ • Reserva de Espacios por slots  │
 │ • Trazabilidad Inmutable On-Chain│        │ • Reparaciones y Mantenimiento   │        │ • Alta de activos vía DAO        │
 └──────────────────────────────────┘        └──────────────────────────────────┘        └──────────────────────────────────┘
@@ -263,8 +263,8 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │ ┌─────┴─────────────┴───────────────┴──────────────┴───────────────┴──────┐  │
 │ │   Auth y RBAC: MetaMask (eth_requestAccounts) + roles.js + qr.js        │  │
 │ │   UX transaccional unificada: transactions.js (modal + Etherscan)       │  │
-│ └────────────────────────────────────┬───────────────────────────────────┘  │
-└──────────────────────────────────────┼──────────────────────────────────────┘
+│ └────────────────────────────────────┬────────────────────────────────────┘  │
+└──────────────────────────────────────┼───────────────────────────────────────┘
                                        │ Ethers.js v6 (BrowserProvider / Signer)
                                        ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
@@ -281,7 +281,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │   └────────┬─────────┘                                └─────────┬─────────┘  │
 │            │ verifier                            createAsset()  │ onlyDAO    │
 │   ┌────────┴─────────┐   mint()   ┌────────────────────┐   ┌────┴─────────┐  │
-│   │   EnergyToken    │ ◄───────── │ SolarGeneration│   │SharedAssetNFT│  │
+│   │   EnergyToken    │ ◄───────── │ SolarGeneration    │   │SharedAssetNFT│  │
 │   │  ERC-20 (0 dec)  │            │  (claimEnergy)     │   │   ERC-1155   │  │
 │   └────────┬─────────┘            └────────────────────┘   └──────────────┘  │
 │            │ escrow kWh ↔ ETH                                                │
