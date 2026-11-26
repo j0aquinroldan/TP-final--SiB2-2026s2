@@ -4,6 +4,7 @@ import { render as renderEnergyModule } from "./modules/energy.js";
 import { initDAOModule } from "./modules/dao.js";
 import { initCertificatesModule } from "./modules/certificates.js";
 import { initServicesModule } from './modules/services.js';
+import { initReservationsModule } from "./modules/reservations.js";
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { renderAllSectionFooters } from "./modules/contractLinks.js";
@@ -30,7 +31,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     await refreshUserInterface();
     renderAllSectionFooters();
     document.querySelectorAll("[data-tab]").forEach((button) => {
-        button.addEventListener("click", () => activateTab(button.dataset.tab));
+        button.addEventListener("click", async () => activateTab(button.dataset.tab));
     });
 
     if (btnConnect) {
@@ -136,13 +137,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (qrScannerStatus) qrScannerStatus.textContent = message;
     }
 
-    function activateTab(tabName) {
+    async function activateTab(tabName) {
         document.querySelectorAll("[data-tab]").forEach((button) => {
             button.classList.toggle("active", button.dataset.tab === tabName);
         });
         document.querySelectorAll(".tab-panel").forEach((panel) => {
             panel.classList.toggle("active", panel.id === `panel-${tabName}`);
         });
+        if (tabName === "reservations" && window.state) {
+            await initReservationsModule(window.state);
+        }
+        if (tabName === "governance" && window.state) {
+            await initDAOModule(window.state);
+        }
     }
 
     async function refreshUserInterface() {
@@ -194,6 +201,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             window.state = {
                 account: address,
                 signer: signer,
+                provider,
                 contracts: {
                     EnergyToken: new ethers.Contract(ADDRESSES.EnergyToken, ABI.EnergyToken, signer),
                     EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, ABI.EnergyMarket, signer),
@@ -201,7 +209,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                         ? new ethers.Contract(ADDRESSES.QRVerificationNode, ABI.QRVerificationNode, signer)
                         : null,
                     SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer),
-                    CommunityDAO: new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer),
+                    CommunityDAO: ADDRESSES.CommunityDAO
+                        ? new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer)
+                        : null,
+                    SharedAssetNFT: ADDRESSES.SharedAssetNFT
+                        ? new ethers.Contract(ADDRESSES.SharedAssetNFT, ABI.SharedAssetNFT, signer)
+                        : null,
                     GreenCertificate: new ethers.Contract(ADDRESSES.GreenCertificate, ABI.GreenCertificate, signer),
                     CommunityCredit: new ethers.Contract(ADDRESSES.CommunityCredit, ABI.CommunityCredit, signer)
                 }
@@ -226,6 +239,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 await initDAOModule(window.state);
                 await initCertificatesModule(window.state);
                 await initServicesModule(provider, signer);
+                await initReservationsModule(window.state);
             } catch (err) {
                 console.error("Error al inicializar DAO, Certificados o Servicios:", err);
             }

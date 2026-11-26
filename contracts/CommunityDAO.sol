@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+import "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+
 // Interfaz adaptada al AccessControl de tu CommunityAccessManager
 interface ICommunityAccessManager {
     function hasRole(bytes32 role, address account) external view returns (bool);
     function CONSUMER_ROLE() external view returns (bytes32);
 }
 
-contract CommunityDAO {
+/// @dev Hereda ERC1155Holder para poder recibir los tokens ERC-1155 que acuña
+///      SharedAssetNFT.createAsset (registro de propiedad comunitaria) y, mas adelante,
+///      las fracciones de activos de inversion.
+contract CommunityDAO is ERC1155Holder {
     ICommunityAccessManager public immutable accessManager;
 
     struct Proposal {
@@ -21,7 +26,14 @@ contract CommunityDAO {
         mapping(address => bool) hasVoted;
     }
 
+    struct ProposalAction {
+        address target;
+        uint256 value;
+        bytes data;
+    }
+
     mapping(uint256 => Proposal) public proposals;
+    mapping(uint256 => ProposalAction) public proposalActions;
     uint256 public proposalCount;
 
     uint256 public constant VOTING_DURATION = 2 minutes;
@@ -30,6 +42,7 @@ contract CommunityDAO {
     event ProposalCreated(uint256 indexed proposalId, address indexed proposer, string description, uint256 deadline);
     event Voted(uint256 indexed proposalId, address indexed voter);
     event ProposalExecuted(uint256 indexed proposalId);
+    event ProposalActionCreated(uint256 indexed proposalId, address indexed target, uint256 value);
     event ProposalCanceled(uint256 indexed proposalId);
 
     // Valida que el usuario tenga el rol de consumidor asignado en el AccessManager
@@ -47,18 +60,22 @@ contract CommunityDAO {
 
     /// @notice Crea una propuesta (solo vecinos con rol de consumidor)
     function createProposal(string calldata description) external onlyMember returns (uint256) {
-        proposalCount++;
-        Proposal storage p = proposals[proposalCount];
-        p.id = proposalCount;
-        p.proposer = msg.sender;
-        p.description = description;
-        p.voteCount = 0;
-        p.deadline = block.timestamp + VOTING_DURATION;
-        p.executed = false;
-        p.canceled = false;
+        return _createProposal(description);
+    }
 
-        emit ProposalCreated(proposalCount, msg.sender, description, p.deadline);
-        return proposalCount;
+    /// @notice Crea una propuesta que ejecutará una llamada después de ser aprobada.
+    function createProposalWithAction(
+        string calldata description,
+        address target,
+        uint256 value,
+        bytes calldata data
+    ) external onlyMember returns (uint256) {
+        require(target != address(0), "CommunityDAO: Invalid action target");
+
+        uint256 proposalId = _createProposal(description);
+        proposalActions[proposalId] = ProposalAction({target: target, value: value, data: data});
+        emit ProposalActionCreated(proposalId, target, value);
+        return proposalId;
     }
 
     /// @notice Emite 1 voto unico por miembro (1 Miembro = 1 Voto Base)
@@ -87,6 +104,17 @@ contract CommunityDAO {
         require(p.voteCount >= MIN_QUORUM, "CommunityDAO: Did not reach minimum quorum");
 
         p.executed = true;
+
+        ProposalAction storage action = proposalActions[proposalId];
+        if (action.target != address(0)) {
+            (bool success, bytes memory returndata) = action.target.call{value: action.value}(action.data);
+            if (!success) {
+                assembly {
+                    revert(add(returndata, 32), mload(returndata))
+                }
+            }
+        }
+
         emit ProposalExecuted(proposalId);
     }
 
@@ -118,5 +146,20 @@ contract CommunityDAO {
         if(block.timestamp < p.deadline) return "Active";
         if (p.voteCount >= MIN_QUORUM) return "Succeeded";
         return "Defeated";
+    }
+
+    function _createProposal(string calldata description) internal returns (uint256) {
+        proposalCount++;
+        Proposal storage p = proposals[proposalCount];
+        p.id = proposalCount;
+        p.proposer = msg.sender;
+        p.description = description;
+        p.voteCount = 0;
+        p.deadline = block.timestamp + VOTING_DURATION;
+        p.executed = false;
+        p.canceled = false;
+
+        emit ProposalCreated(proposalCount, msg.sender, description, p.deadline);
+        return proposalCount;
     }
 }

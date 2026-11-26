@@ -9,15 +9,43 @@ function etherscanTxUrl(hash) {
   return `${base}/tx/${hash}`;
 }
 
+function contractErrorMessage(error) {
+  const message = error?.reason
+    || error?.shortMessage
+    || error?.info?.error?.message
+    || error?.error?.message
+    || error?.message
+    || "La transacción no pudo completarse.";
+  const reasonMappings = [
+    ["Slot is already reserved", "Ese horario ya está reservado."],
+    ["Reservation limit reached", "Ya tenés el máximo de 2 reservas activas para este activo."],
+    ["Not a registered neighbor", "Tenés que estar registrado como vecino para realizar esta operación."],
+    ["Slot is not in the future", "El slot seleccionado ya no está en el futuro."],
+    ["Slot not started", "El slot todavía no comenzó."],
+    ["Slot already ended", "El slot ya finalizó."],
+    ["Reservation already completed", "Esta reserva ya fue completada."],
+    ["Not reservation owner", "Solo quien reservó el slot puede realizar esta operación."],
+  ];
+  const normalizedMessage = String(message).toLowerCase();
+  const match = reasonMappings.find(([reason]) => normalizedMessage.includes(reason.toLowerCase()));
+  return match ? match[1] : message;
+}
+
 export function confirmTransaction({ title, description, details = [] }) {
   const modal = backdrop();
   if (!modal) return Promise.resolve(false);
 
   document.getElementById("transaction-modal-title").textContent = title;
   document.getElementById("transaction-modal-description").textContent = description;
-  document.getElementById("transaction-modal-details").innerHTML = details
-    .map((detail) => `<div><strong>${detail.label}:</strong> ${detail.value}</div>`)
-    .join("");
+  const detailsContainer = document.getElementById("transaction-modal-details");
+  detailsContainer.replaceChildren();
+  for (const detail of details) {
+    const row = document.createElement("div");
+    const label = document.createElement("strong");
+    label.textContent = `${detail.label}: `;
+    row.append(label, document.createTextNode(String(detail.value)));
+    detailsContainer.appendChild(row);
+  }
   document.getElementById("transaction-modal-status").textContent = "";
   document.getElementById("transaction-modal-status").className = "";
   document.getElementById("transaction-modal-confirm").disabled = false;
@@ -93,7 +121,7 @@ export async function executeTransaction({ title, description, details = [], cre
     return true;
   } catch (error) {
     console.error("Error en transacción:", error);
-    const message = error?.reason || error?.shortMessage || error?.message || "La transacción no pudo completarse.";
+    const message = contractErrorMessage(error);
     if (modalStatus) {
       modalStatus.textContent = message;
       modalStatus.className = "transaction-error";
