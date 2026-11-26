@@ -4,7 +4,7 @@ import { render as renderEnergyModule } from "./modules/energy.js";
 import { initDAOModule } from "./modules/dao.js";
 import { initCertificatesModule } from "./modules/certificates.js";
 import { initServicesModule } from './modules/services.js';
-import { initReservationsModule, reserveSelectedAsset, cancelSelectedReservation } from "./modules/reservations.js";
+import { initReservationsModule } from "./modules/reservations.js";
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
 import { renderAllSectionFooters } from "./modules/contractLinks.js";
@@ -33,9 +33,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelectorAll("[data-tab]").forEach((button) => {
         button.addEventListener("click", async () => activateTab(button.dataset.tab));
     });
-
-    document.getElementById("reserve-asset-button")?.addEventListener("click", reserveSelectedAsset);
-    document.getElementById("cancel-reservation-button")?.addEventListener("click", cancelSelectedReservation);
 
     if (btnConnect) {
         btnConnect.addEventListener("click", async () => {
@@ -204,6 +201,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             window.state = {
                 account: address,
                 signer: signer,
+                provider,
                 contracts: {
                     EnergyToken: new ethers.Contract(ADDRESSES.EnergyToken, ABI.EnergyToken, signer),
                     EnergyMarket: new ethers.Contract(ADDRESSES.EnergyMarket, ABI.EnergyMarket, signer),
@@ -211,8 +209,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                         ? new ethers.Contract(ADDRESSES.QRVerificationNode, ABI.QRVerificationNode, signer)
                         : null,
                     SolarGenerator: new ethers.Contract(ADDRESSES.SolarGenerator, SOLAR_GENERATOR_ABI, signer),
-                    CommunityDAO: new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer),
-                    SharedAsset: new ethers.Contract(ADDRESSES.SharedAsset, ABI.SharedAsset, signer),
+                    CommunityDAO: ADDRESSES.CommunityDAO
+                        ? new ethers.Contract(ADDRESSES.CommunityDAO, ABI.CommunityDAO, signer)
+                        : null,
+                    SharedAssetNFT: ADDRESSES.SharedAssetNFT
+                        ? new ethers.Contract(ADDRESSES.SharedAssetNFT, ABI.SharedAssetNFT, signer)
+                        : null,
                     GreenCertificate: new ethers.Contract(ADDRESSES.GreenCertificate, ABI.GreenCertificate, signer),
                     CommunityCredit: new ethers.Contract(ADDRESSES.CommunityCredit, ABI.CommunityCredit, signer)
                 }

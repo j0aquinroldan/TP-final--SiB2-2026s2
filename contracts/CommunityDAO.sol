@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+import "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+
 // Interfaz adaptada al AccessControl de tu CommunityAccessManager
 interface ICommunityAccessManager {
     function hasRole(bytes32 role, address account) external view returns (bool);
     function CONSUMER_ROLE() external view returns (bytes32);
 }
 
-contract CommunityDAO {
+/// @dev Hereda ERC1155Holder para poder recibir los tokens ERC-1155 que acuña
+///      SharedAssetNFT.createAsset (registro de propiedad comunitaria) y, mas adelante,
+///      las fracciones de activos de inversion.
+contract CommunityDAO is ERC1155Holder {
     ICommunityAccessManager public immutable accessManager;
 
     struct Proposal {

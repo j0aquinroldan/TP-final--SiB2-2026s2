@@ -36,6 +36,9 @@
     .eyebrow { color: #1769aa; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; }
     .metric { background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: .9rem; }
+    .asset-card-selected { outline: 3px solid #1769aa; }
+    #asset-qr-reader { max-width: 420px; margin: .75rem 0; }
+    #asset-qr-reader video { border-radius: 8px; }
     .metric strong { display: block; font-size: 1.45rem; margin-top: .3rem; }
     .meter-layout { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(300px, 1.2fr); gap: 1.5rem; align-items: center; }
     .meter-ring { width: 170px; height: 170px; margin: .5rem auto; border: 14px solid #d9e8f4; border-top-color: #19a974; border-right-color: #1769aa; border-radius: 50%; display: grid; place-items: center; text-align: center; }
@@ -108,7 +111,7 @@
     <button type="button" role="tab" data-tab="governance">Gobernanza</button>
     <button type="button" role="tab" data-tab="certificates">Certificados</button>
     <button type="button" role="tab" data-tab="services">Servicios</button>
-    <button type="button" role="tab" data-tab="reservations">Reservas</button>
+    <button type="button" role="tab" data-tab="reservations">Espacios y Herramientas</button>
     <button type="button" role="tab" data-tab="inspector" id="inspector-tab" style="display:none;">Inspector</button>
   </nav>
 
@@ -213,48 +216,43 @@
     </section>
 
     <section id="panel-reservations" class="tab-panel" role="tabpanel">
-      <h2>Reservas de activos comunitarios</h2>
-      <p class="legend">Escaneá el QR de una herramienta o espacio para identificarlo y reservar un slot disponible.</p>
-
-      <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
-        <h3>Identificar y reservar</h3>
-        <div style="display:flex; flex-wrap:wrap; gap:.6rem; align-items:center;">
-          <label>Activo
-            <select id="reservation-asset" style="padding:.5rem; border:1px solid #cbd5e1; border-radius:6px;"></select>
-          </label>
-          <label>Fecha y hora
-            <input id="reservation-slot-date" type="datetime-local" required style="width: 13rem;">
-          </label>
-          <input id="reservation-slot" type="hidden">
-          <input id="reservation-qr-hash" type="hidden">
-          <button type="button" id="reserve-asset-button">Reservar</button>
-          <button type="button" id="cancel-reservation-button" style="background:#dc2626;">Cancelar reserva</button>
-        </div>
-        <div style="margin-top:.75rem;">
-          <button type="button" id="start-asset-scanner">Leer QR del activo</button>
-          <button type="button" id="stop-asset-scanner" style="display:none;">Cerrar cámara</button>
-          <div id="asset-qr-reader" hidden></div>
-          <p id="asset-qr-status" class="legend"></p>
-        </div>
+      <h2>Espacios y Herramientas</h2>
+      <p class="legend">Consultá la disponibilidad de los próximos slots y reservá sin votación.</p>
+      <div class="metric" style="margin-bottom:1rem;">
+        <p>Si estás junto al activo, escaneá su QR para encontrarlo. También podés elegirlo directamente de la lista para reservar a futuro.</p>
+        <button type="button" id="start-asset-scanner">Escanear QR del activo</button>
+        <button type="button" id="stop-asset-scanner" style="display:none;">Cerrar cámara</button>
+        <div id="asset-qr-reader" hidden></div>
+        <p id="asset-qr-status" class="legend"></p>
       </div>
-
+      <div id="asset-qr-display" class="metric" style="margin-bottom:1rem;" hidden>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem;">
+          <strong id="asset-qr-title">QR del activo</strong>
+          <button type="button" id="close-asset-qr" class="secondary">Cerrar</button>
+        </div>
+        <div id="asset-qr-code" style="margin:.75rem 0;"></div>
+        <p class="legend">Este QR solo identifica el activo; no reemplaza la reserva ni requiere otro contrato.</p>
+      </div>
       <div id="reservations-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));"></div>
+      <h3>Mis reservas</h3>
+      <p id="active-reservations-summary" class="legend"></p>
+      <div id="my-reservations-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));"></div>
 
       <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
-        <h3>Proponer un nuevo activo OPEN</h3>
-        <p class="legend">La creación se envía como acción de la DAO y requiere quórum. El QR se genera después de ejecutar la propuesta.</p>
-        <form id="create-asset-proposal-form" style="display:flex; flex-wrap:wrap; gap:.6rem; align-items:center;">
-          <input id="asset-uri" type="text" placeholder="URI o descripción del activo" style="width:16rem;" required>
-          <input id="asset-device-identifier" type="text" placeholder="Identificador (ej. taladro-01)" style="width:17rem;" required>
-          <input id="asset-slot-duration" type="number" min="1" step="1" placeholder="Duración" style="width:8rem;" required>
-          <select id="asset-slot-unit" style="padding:.5rem; border:1px solid #cbd5e1; border-radius:6px;" required>
-            <option value="60">minutos</option>
-            <option value="3600">horas</option>
-            <option value="86400">días</option>
-          </select>
-          <button type="submit">Crear propuesta DAO</button>
+        <h3>Proponer espacio o herramienta</h3>
+        <p class="legend">El alta se propone mediante la DAO y requiere alcanzar el quórum para ejecutarse.</p>
+        <form id="create-asset-proposal-form" style="display:flex; flex-direction:column; gap:.6rem; align-items:flex-start;">
+          <input id="asset-name" type="text" placeholder="Nombre" style="width:min(28rem, 100%);" required>
+          <textarea id="asset-description" placeholder="Descripción" style="width:min(28rem, 100%); min-height:5rem; padding:.5rem; border:1px solid #cbd5e1; border-radius:6px;" required></textarea>
+          <label>Duración del slot
+            <select id="asset-slot-duration" style="padding:.5rem; border:1px solid #cbd5e1; border-radius:6px;" required>
+              <option value="60">1 minuto (demo)</option>
+              <option value="3600">1 hora</option>
+              <option value="86400">1 día</option>
+            </select>
+          </label>
+          <button type="submit">Publicar propuesta</button>
         </form>
-        <p id="asset-device-hash-preview" class="legend"></p>
         <p id="create-asset-proposal-status" class="legend"></p>
       </div>
     </section>
