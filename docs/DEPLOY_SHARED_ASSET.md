@@ -189,8 +189,8 @@ createProposalWithAction(
 
 1. Registrar al menos dos wallets con `registerAsConsumer()`.
 2. Cada vecino vota con `CommunityDAO.vote(proposalId)`.
-3. Esperar el cierre de votación.
-4. Ejecutar `CommunityDAO.executeProposal(proposalId)`.
+3. Al alcanzarse el quórum la propuesta queda aprobada al instante: no hay que esperar el cierre de la votación.
+4. Ejecutar `CommunityDAO.executeProposal(proposalId)` (ver [CAMBIOS_DAO.md](CAMBIOS_DAO.md)).
 5. Verificar el evento `AssetCreated` y que `balanceOf(communityDAO, assetId) == 1`.
 
 ## Desplegar sobre una instalación existente

@@ -13,6 +13,8 @@ contract CommunityAccessManager is AccessControl {
     address public qrVerifier;
 
     event RegisteredConsumer(address indexed account);
+    event AssignedInspector(address indexed account);
+    event RevokedInspector(address indexed account);
     event CertifiedProducer(address indexed producer, address indexed inspector);
     event DaoContractUpdated(address indexed oldDao, address indexed newDao);
     event QrVerifierUpdated(address indexed oldVerifier, address indexed newVerifier);
@@ -52,7 +54,22 @@ contract CommunityAccessManager is AccessControl {
 
     // 2. La DAO asigna al Inspector tras una votación exitosa
     function assignInspector(address account) external onlyDAO {
+        require(account != address(0), "Direccion de inspector invalida");
         _grantRole(INSPECTOR_ROLE, account);
+        emit AssignedInspector(account);
+    }
+
+    /**
+     * @notice Revoca el rol de Inspector Técnico. Simétrico a `assignInspector`: la baja también
+     *         la decide la comunidad mediante una propuesta aprobada en `CommunityDAO`.
+     * @dev Sin esta función el rol sería irrevocable, porque nadie posee el DEFAULT_ADMIN_ROLE
+     *      necesario para el `revokeRole` genérico de AccessControl. El propio inspector puede,
+     *      además, renunciar por su cuenta con `renounceRole(INSPECTOR_ROLE, suWallet)`.
+     */
+    function revokeInspector(address account) external onlyDAO {
+        require(hasRole(INSPECTOR_ROLE, account), "La cuenta no es inspector");
+        _revokeRole(INSPECTOR_ROLE, account);
+        emit RevokedInspector(account);
     }
 
     // 3. El nodo QR valida el dispositivo y sincroniza el rol de Productor

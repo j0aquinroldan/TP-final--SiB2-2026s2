@@ -17,6 +17,25 @@ function contractErrorMessage(error) {
     || error?.message
     || "La transacción no pudo completarse.";
   const reasonMappings = [
+    // CommunityDAO
+    ["CommunityDAO: Member already voted", "Ya emitiste tu voto en esta propuesta: cada miembro vota una sola vez."],
+    ["CommunityDAO: User is not a registered consumer", "Necesitás estar registrado como vecino consumidor para participar en la DAO."],
+    ["CommunityDAO: Voting period has ended", "La votación de esta propuesta ya cerró."],
+    ["CommunityDAO: Did not reach minimum quorum", "La propuesta todavía no alcanzó el quórum mínimo de votos."],
+    ["CommunityDAO: Proposal already executed", "Esta propuesta ya fue ejecutada."],
+    ["CommunityDAO: Proposal was canceled", "Esta propuesta fue cancelada por su autor."],
+    ["CommunityDAO: Proposal already reached quorum", "La propuesta ya alcanzó el quórum: no se puede cancelar una propuesta aprobada."],
+    ["CommunityDAO: Only proposer can cancel", "Solo quien creó la propuesta puede cancelarla."],
+    ["CommunityDAO: Cannot cancel executed proposal", "No se puede cancelar una propuesta ya ejecutada."],
+    ["CommunityDAO: Voting period ended", "La votación ya cerró: la propuesta no se puede cancelar."],
+    ["CommunityDAO: Invalid proposal", "La propuesta indicada no existe en la DAO."],
+    ["CommunityDAO: Invalid action target", "La propuesta apunta a una dirección de contrato inválida."],
+    ["Acceso denegado: Solo la DAO puede ejecutar esto", "Esta acción solo puede ejecutarla la DAO a través de una propuesta aprobada."],
+    ["La cuenta no es inspector", "Esa wallet no tiene el rol de inspector: no hay nada que revocar."],
+    ["La cuenta no es productor", "Esa wallet no tiene el rol de productor: no hay nada que revocar."],
+    ["Direccion de inspector invalida", "La dirección del inspector no es válida."],
+    ["Ya estas registrado como consumidor", "Esta wallet ya está registrada como vecino consumidor."],
+    // SharedAssetNFT y reservas
     ["Slot is already reserved", "Ese horario ya está reservado."],
     ["Reservation limit reached", "Ya tenés el máximo de 2 reservas activas para este activo."],
     ["Not a registered neighbor", "Tenés que estar registrado como vecino para realizar esta operación."],

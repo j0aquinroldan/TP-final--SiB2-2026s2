@@ -83,6 +83,11 @@ export const ABI = {
     "function hasMemberVoted(uint256 proposalId, address member) view returns (bool)",
     "function getState(uint256 proposalId) view returns (string)",
     "function proposalActions(uint256 proposalId) view returns (address target,uint256 value,bytes data)",
+    "event ProposalCreated(uint256 indexed proposalId,address indexed proposer,string description,uint256 deadline)",
+    "event Voted(uint256 indexed proposalId,address indexed voter)",
+    "event QuorumReached(uint256 indexed proposalId,uint256 voteCount,uint256 reachedAt)",
+    "event ProposalExecuted(uint256 indexed proposalId,address indexed executor)",
+    "event ProposalCanceled(uint256 indexed proposalId)",
     "event ProposalActionCreated(uint256 indexed proposalId,address indexed target,uint256 value)"
   ],
   SharedAssetNFT: [
@@ -168,6 +173,9 @@ export const ACCESS_MANAGER_ABI = [
     "function certifyProducerFromQr(address producerWallet, address inspector) external",
     "function revokeProducerFromQr(address producerWallet) external",
     "function assignInspector(address account) external",
+    "function revokeInspector(address account) external",
+    "event AssignedInspector(address indexed account)",
+    "event RevokedInspector(address indexed account)",
     "function isCertifiedProducer(address account) view returns (bool)",
     "event RegisteredConsumer(address indexed account)",
     "event CertifiedProducer(address indexed producer, address indexed inspector)",
