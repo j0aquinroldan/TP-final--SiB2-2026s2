@@ -1,25 +1,37 @@
 # Decisiones de Diseño: Gestión de Roles Descentralizada y Registro SSI (Self-Sovereign Identity)
 
+> **Estado:** implementado en [`contracts/CommunityAccessManager.sol`](../contracts/CommunityAccessManager.sol) y desplegado en Sepolia. Este documento describe el modelo de roles tal como está en el código, incluidas sus limitaciones actuales (secciones 5 y 6).
+
 ## 1. Contexto de Diseño
 El proyecto promueve la eliminación total de administradores centrales (`Admin` / `Owner` con superpoderes). Para sostener los principios de la **Identidad Auto-Soberana (SSI)** y la soberanía del usuario:
 - El registro no requiere aprobación ni validación previa por parte de entidades intermediarias.
-- Las wallets de Ethereum (`address`) representan identidades criptográficas auto-gestionadas por los vecinos mediante el estándar **SIWE** (*Sign-In with Ethereum*).
+- Las wallets de Ethereum (`address`) representan identidades criptográficas auto-gestionadas por los vecinos. La identidad es la propia dirección pública y los roles que tiene asociados *on-chain*: no hay backend, sesión ni base de datos de usuarios.
 - Los permisos elevados dentro del protocolo se conceden exclusivamente mediante consenso democrático (**Smart Contract DAO**) o mediante verificaciones técnicas criptográficamente auditables en campo.
+
+> **Nota sobre SIWE:** el diseño original contemplaba una firma **Sign-In with Ethereum** como paso de autenticación. En la implementación actual **no se usa SIWE**: la DApp solo solicita la conexión de la wallet (`eth_requestAccounts`) y toda la autorización se resuelve leyendo roles *on-chain*. Al no existir un backend que deba verificar una sesión, la firma SIWE no aportaría control de acceso adicional: cada operación se firma individualmente y el contrato valida al `msg.sender`.
 
 ---
 
 ## 2. Definición y Mecanismos de Alta de Roles (RBAC)
 
+El contrato hereda `AccessControl` de OpenZeppelin y define tres roles:
+
+```solidity
+bytes32 public constant INSPECTOR_ROLE = keccak256("INSPECTOR_ROLE");
+bytes32 public constant PRODUCER_ROLE  = keccak256("PRODUCER_ROLE");
+bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
+```
+
 ```
                             ┌────────────────────────┐
-                            │    Billetera (SIWE)    │
+                            │  Billetera (MetaMask)  │
                             └───────────┬────────────┘
                                         │
                          ┌──────────────┴──────────────┐
                          │ Auto-registro (Self-Serve)  │
                          ▼                             ▼
               ┌─────────────────────┐       ┌──────────────────────┐
-              │  Vecino Consumidor  │       │  Verificación Móvil │
+              │  Vecino Consumidor  │       │  Verificación Móvil  │
               │   (1 Miembro = 1 V) │       │   por Código QR      │
               └──────────┬──────────┘       └──────────┬───────────┘
                          │                             │
@@ -36,27 +48,58 @@ El proyecto promueve la eliminación total de administradores centrales (`Admin`
 
 ### 2.1. Vecino Consumidor (`CONSUMER_ROLE`)
 * **Mecanismo de Alta:** **Auto-Registro Autónomo / Self-Serve**.
-* **Descripción:** Al conectar MetaMask por primera vez y firmar mediante SIWE, cualquier usuario puede invocar la función de registro público `registerAsConsumer()`.
-* **Beneficios Inmediatos:** 
+* **Descripción:** Cualquier wallet puede invocar la función pública `registerAsConsumer()`, sin aprobación de terceros. El contrato revierte con *"Ya estas registrado como consumidor"* si la wallet ya tiene el rol.
+* **Comportamiento en la DApp:** Mientras la wallet no tenga `CONSUMER_ROLE`, la interfaz muestra únicamente la pantalla de onboarding y oculta todas las pestañas.
+* **Beneficios Inmediatos:**
   * Se otorga de manera automática **1 Voto Base** dentro del contrato `CommunityDAO`.
-  * Acceso total a la compra de $kWh$ en el Mercado P2P, utilización del Banco de Tiempo y préstamo de herramientas compartidas.
+  * Acceso a la compra de $kWh$ en el Mercado P2P, al Banco de Tiempo y a la reserva de espacios y herramientas.
+* **Evento emitido:** `RegisteredConsumer(address indexed account)`.
 
 ### 2.2. Inspector Técnico (`INSPECTOR_ROLE`)
 * **Mecanismo de Alta:** **Gobernanza Automatizada vía Smart Contract DAO**.
-* **Descripción:** Para evitar que una sola persona decida quién es auditor, el profesional (electricista o técnico matriculado) debe presentar su postulación a la DAO.
+* **Descripción:** Para evitar que una sola persona decida quién es auditor, `assignInspector(address)` lleva el modificador `onlyDAO`: únicamente la dirección registrada en `daoContract` puede ejecutarla.
 * **Flujo:**
-  1. El profesional abre una propuesta en `CommunityDAO` adjuntando sus credenciales/estudios.
-  2. La comunidad vota bajo el principio de **1 Miembro = 1 Voto Base**.
-  3. Al aprobarse la propuesta, la propia DAO ejecuta la llamada *on-chain* para otorgar el `INSPECTOR_ROLE` a la wallet correspondiente.
+  1. El profesional (electricista o técnico matriculado) abre una propuesta en `CommunityDAO` adjuntando sus credenciales en la descripción.
+  2. La propuesta debe crearse con `createProposalWithAction(descripcion, accessManager, 0, calldata)`, donde el `calldata` codifica `assignInspector(walletDelProfesional)`. Una propuesta simple (`createProposal`) deja constancia del acuerdo pero **no concede el rol**.
+  3. La comunidad vota bajo el principio de **1 Miembro = 1 Voto Base**.
+  4. Cerrado el plazo y alcanzado el quórum, `executeProposal()` hace que la DAO ejecute la llamada *on-chain* y otorgue el `INSPECTOR_ROLE`.
+* **Evento emitido:** solo el `RoleGranted` estándar de `AccessControl` (el contrato no define un evento propio para esta alta).
 
 ### 2.3. Vecino Productor / Prosumidor (`PRODUCER_ROLE`)
 * **Mecanismo de Alta:** **Certificación de Campo Móvil por Código QR**.
-* **Descripción:** Cualquier vecino registrado como consumidor puede solicitar el alta de prosumidor vinculando su medidor o inversor solar.
+* **Descripción:** Cualquier vecino puede solicitar el alta de prosumidor vinculando su medidor o inversor solar. No existe un registro de "alta pendiente" *on-chain*: el trámite arranca y termina en la visita del inspector.
 * **Flujo:**
-  1. El vecino genera un alta pendiente asociando la clave pública o ID de su hardware.
+  1. El vecino genera desde el panel de Energía de la DApp el QR de su medidor. El payload es un JSON versionado con `type`, `version`, `meterId` y `producer`.
   2. Un **Inspector Técnico** (ya certificado por la DAO) realiza la auditoría física en el domicilio.
-  3. El inspector escanea el código QR adherido al hardware desde la DApp móvil y firma la transacción `certifyDevice(producerAddress, deviceHash)`.
-  4. `QRVerificationNode` verifica el rol del inspector, registra el `deviceHash` y sincroniza automáticamente el `PRODUCER_ROLE`, habilitando la emisión de `EnergyTokens` ($kWh$).
+  3. El inspector escanea el QR desde la DApp móvil. La DApp deriva `deviceHash = keccak256(abi.encodePacked(producer, meterId))` y firma la transacción `certifyDevice(producerAddress, deviceHash)` contra `QRVerificationNode`.
+  4. `QRVerificationNode` verifica que `msg.sender` tenga `INSPECTOR_ROLE`, que el dispositivo no esté registrado y que el productor no tenga ya un medidor asociado. Luego almacena el `deviceHash` y llama a `certifyProducerFromQr(producer, inspector)`.
+  5. `CommunityAccessManager` acepta esa llamada **solo si proviene de la dirección configurada en `qrVerifier`**, y recién entonces otorga el `PRODUCER_ROLE`, habilitando la acuñación de `EnergyToken` ($kWh$).
+* **Restricción vigente:** un productor = un dispositivo. El contrato almacena únicamente el hash, nunca el `meterId` en claro.
+* **Evento emitido:** `CertifiedProducer(address indexed producer, address indexed inspector)` y, en el nodo QR, `DeviceCertified(deviceHash, producer, inspector)`.
+
+### 2.4. Bajas y Revocaciones
+
+```
+  ┌──────────────────────┐   revokeDevice()        ┌──────────────────────────────┐
+  │ El propio productor  │ ──────────────────────► │ QRVerificationNode limpia el │
+  │ (self-service)       │                         │ deviceHash y llama al        │
+  └──────────────────────┘                         │ AccessManager                │
+                                                   └──────────────┬───────────────┘
+                                                                  ▼
+                                                      PRODUCER_ROLE revocado
+                                                      (medidor liberado)
+
+  ┌──────────────────────┐   revokeProducer(addr)   ┌──────────────────────────────┐
+  │ Inspector Técnico    │ ───────────────────────► │ AccessManager revoca el rol  │
+  │                      │                          │ y deja la cuenta como        │
+  └──────────────────────┘                          │ CONSUMER_ROLE                │
+                                                    └──────────────────────────────┘
+                                                    ⚠ No limpia el nodo QR: ver §5
+```
+
+* **Baja voluntaria del productor:** `QRVerificationNode.revokeDevice()` la ejecuta el propio productor sobre sí mismo. Borra el `deviceHash`, limpia el flag de certificación y llama a `revokeProducerFromQr()` en el AccessManager. Es el único camino que deja el sistema en un estado completamente consistente.
+* **Revocación por el inspector:** `CommunityAccessManager.revokeProducer(address)` lleva `onlyRole(INSPECTOR_ROLE)`. Revoca el `PRODUCER_ROLE` y, si la cuenta no era consumidora, le concede `CONSUMER_ROLE` para que siga operando como vecino. Emite `RevokedProducer(producer, inspector)`.
+* **Sin baja de consumidores ni de inspectores:** no existen funciones para retirar `CONSUMER_ROLE` ni `INSPECTOR_ROLE`. La única salida es que el propio titular ejecute `renounceRole()` de `AccessControl` sobre su cuenta. Ver sección 5.
 
 ---
 
@@ -64,15 +107,73 @@ El proyecto promueve la eliminación total de administradores centrales (`Admin`
 
 | Rol | Método de Obtención | Permisos y Capacidades On-Chain |
 | :--- | :--- | :--- |
-| **Consumidor** | Auto-registro público (`registerAsConsumer`) | Comprar energía P2P, contratar servicios del Banco de Tiempo, reservar herramientas comunitarias, emitir **1 Voto Base** en propuestas DAO. |
-| **Productor** | Firma y certificación de Inspector | Acuñar `EnergyTokens` ($kWh$), publicar ofertas de venta P2P, recibir `GreenCertificates` (ERC-721). |
-| **Inspector** | Votación aprobada por la DAO | Auditar e inspeccionar hardware en campo, verificar códigos QR, firmar el alta de prosumidores y certificar herramientas en `SharedAssetNFT`. |
-| **DAO Contract** | Implementación del Protocolo | Custodiar el Tesoro Comunitaria, ejecutar desembolsos automáticos, conceder/revocar el rol de Inspector Técnico. |
+| **Consumidor** | Auto-registro público (`registerAsConsumer`) | Comprar energía P2P y quemar kWh, publicar y contratar servicios del Banco de Tiempo, reservar espacios y herramientas, crear propuestas y emitir **1 Voto Base** |
+| **Productor** | `certifyDevice()` firmado por un Inspector | Todo lo anterior + reclamar la energía generada (`claimEnergy()`) y publicar ofertas de venta en `EnergyMarket` |
+| **Inspector** | `assignInspector()` ejecutado por la DAO | Certificar hardware en campo (`certifyDevice`) y revocar productores (`revokeProducer`) |
+| **CommunityDAO** | Implementación del protocolo | `assignInspector()`, `setQrVerifier()`, `setDaoContract()`, `SharedAssetNFT.createAsset()` y cualquier llamada aprobada por votación |
+
+> El rol de Inspector **no interviene** en `SharedAssetNFT`: el alta de activos compartidos la ejecuta la DAO y las reservas las hace cada vecino con `CONSUMER_ROLE`. No hay certificación de herramientas en campo en esta versión.
+
+### 3.1. Dónde se aplica cada rol
+
+| Contrato | Comprobación | Efecto |
+| :--- | :--- | :--- |
+| `CommunityDAO` | `onlyMember` → `hasRole(CONSUMER_ROLE, msg.sender)` | Crear propuestas y votar |
+| `SharedAssetNFT` | `onlyRegisteredNeighbor` → `CONSUMER_ROLE` | Reservar slots; también exigido a ambas partes en transferencias `INVESTMENT` |
+| `SharedAssetNFT` | `onlyDAO` → `msg.sender == communityDAO` | Crear activos |
+| `QRVerificationNode` | `hasRole(INSPECTOR_ROLE, msg.sender)` | Certificar dispositivos |
+| `EnergyToken` | `verifier.isCertified(to)` | Autorizar la acuñación de kWh |
+| `SolarGeneration` | `energyToken.verifier().isCertified(msg.sender)` | Autorizar el reclamo de energía |
+
+`CommunityAccessManager` expone `isCertified(address)` (devuelve `hasRole(PRODUCER_ROLE, account)`) para poder cumplir la interfaz `IVerifier` y actuar como verificador del token. **En el despliegue actual el `verifier` del `EnergyToken` es `QRVerificationNode`, no el AccessManager.** Son dos fuentes de verdad distintas; la consecuencia se detalla en la sección 5.
 
 ---
 
 ## 4. Garantías de Seguridad e Inmutabilidad
 
-1. **Ausencia de `DEFAULT_ADMIN_ROLE` en personas físicas:** Ninguna clave privada (*deployer*, fundadores o administradores) posee el rol supremo tras el despliegue del contrato.
-2. **Transferencia de Gobernanza al Contrato DAO:** La administración del registro (`CommunityAccessManager`) es asignada exclusivamente al contrato inteligente `CommunityDAO`.
-3. **Auditabilidad Inmutable:** Cada otorgamiento de rol emite un evento *on-chain* (`CertifiedProducer`, `RegisteredConsumer`, `InspectorAssigned`) garantizando la trazabilidad histórica de todas las altas.
+1. **Ausencia de `DEFAULT_ADMIN_ROLE`:** el constructor de `CommunityAccessManager` **no concede el rol de administrador a nadie**, ni siquiera al deployer. Ninguna clave privada puede llamar `grantRole()` ni `revokeRole()` directamente: las funciones administrativas de `AccessControl` quedan inutilizables y todo cambio de rol debe pasar por las funciones acotadas del contrato (`registerAsConsumer`, `assignInspector`, `certifyProducerFromQr`, `revokeProducer`, `revokeProducerFromQr`).
+2. **Transferencia de Gobernanza al Contrato DAO:** la administración del registro queda asignada a la dirección almacenada en `daoContract`, que solo puede cambiarse mediante `setDaoContract()` y bajo el modificador `onlyDAO`.
+   * **Caveat del bootstrap:** como el constructor de `CommunityAccessManager` exige una dirección de DAO y la DAO a su vez necesita la del AccessManager, el despliegue arranca con la **wallet del deployer** como DAO provisoria. Esa wallet conserva todos los permisos de gobernanza hasta que se ejecuta `setDaoContract(communityDAO)`. Verificar `daoContract()` después del despliegue es parte del checklist.
+3. **Auditabilidad:** las altas y bajas emiten eventos *on-chain* — `RegisteredConsumer`, `CertifiedProducer`, `RevokedProducer`, `DaoContractUpdated`, `QrVerifierUpdated` y, en el nodo QR, `DeviceCertified` — garantizando la trazabilidad histórica. El alta de inspectores no tiene evento propio: queda registrada en el `RoleGranted` estándar de `AccessControl` y en el `ProposalExecuted` de la DAO.
+4. **Separación de poderes:** quien certifica (Inspector) no es quien lo habilita (DAO), y el contrato que registra el hardware (`QRVerificationNode`) no puede conceder roles por sí solo: necesita estar declarado como `qrVerifier` por la DAO.
+
+---
+
+## 5. Limitaciones Conocidas del Modelo de Roles
+
+| Limitación | Implicancia | Resolución prevista |
+| :--- | :--- | :--- |
+| **La revocación por inspector no desactiva la generación** | `revokeProducer()` solo quita el `PRODUCER_ROLE` en el AccessManager, pero no toca el estado de `QRVerificationNode`. Como el `verifier` del `EnergyToken` es el nodo QR, la wallet revocada **sigue pudiendo acuñar kWh** y la DApp la sigue mostrando como productora. Solo `revokeDevice()`, ejecutado por el propio productor, cierra el circuito | Que `revokeProducer()` llame al nodo QR, o unificar la fuente de verdad apuntando el `verifier` del token al AccessManager |
+| **No se puede revocar el `INSPECTOR_ROLE`** | La DAO puede nombrar inspectores pero no removerlos. Un inspector comprometido solo puede salir renunciando él mismo (`renounceRole`) | Agregar `revokeInspector(address)` con modificador `onlyDAO` |
+| **No se puede revocar el `CONSUMER_ROLE`** | Una wallet registrada es miembro votante para siempre | Aceptado: refuerza el carácter auto-soberano; revisable si hace falta expulsar cuentas |
+| **Una persona puede registrar varias wallets** | La regla "1 Miembro = 1 Voto" se sostiene a nivel wallet, no a nivel persona u hogar. Un vecino con varias direcciones multiplica su poder de voto y puede alcanzar el quórum de 2 por su cuenta | Prueba de unicidad (registro notarial del hogar, atestación social o identidad verificable) |
+| **El inspector puede certificar wallets propias** | Al ser la tasa de generación idéntica para todos, certificar varias wallets multiplica los kWh que entran al sistema | Fijar la capacidad por productor al momento de certificar |
+| **`Ownable` convive con el RBAC** | `EnergyToken`, `CommunityCredit` y `GreenCertificate` siguen siendo `Ownable` con el deployer como `owner`. El owner del token puede ejecutar `setVerifier()` y apuntar a un verificador que certifique a cualquiera, **salteando por completo este modelo de roles** | `transferOwnership(dao)` una vez validada la gobernanza |
+| **Un hash no es cifrado** | Un `meterId` corto o predecible permite recalcular el `deviceHash` por fuerza bruta a partir de la dirección del productor | IDs con suficiente entropía y, si se requiere privacidad fuerte, una sal secreta |
+| **El filtrado de la interfaz es cosmético** | La DApp oculta la pestaña de Inspector y bloquea el onboarding, pero eso es solo UX: la autorización real la imponen los contratos | Sin acción: es el comportamiento esperado |
+
+---
+
+## 6. Referencia Rápida
+
+### 6.1. Funciones de `CommunityAccessManager`
+
+| Función | Quién puede llamarla | Efecto |
+| :--- | :--- | :--- |
+| `registerAsConsumer()` | Cualquiera, para sí mismo | Concede `CONSUMER_ROLE` |
+| `assignInspector(address)` | `onlyDAO` | Concede `INSPECTOR_ROLE` |
+| `certifyProducerFromQr(producer, inspector)` | Solo `qrVerifier` | Concede `PRODUCER_ROLE` |
+| `revokeProducerFromQr(producer)` | Solo `qrVerifier` | Revoca `PRODUCER_ROLE` |
+| `revokeProducer(producer)` | `onlyRole(INSPECTOR_ROLE)` | Revoca `PRODUCER_ROLE` y concede `CONSUMER_ROLE` |
+| `setDaoContract(address)` | `onlyDAO` | Cambia la dirección de gobernanza |
+| `setQrVerifier(address)` | `onlyDAO` | Declara qué contrato puede sincronizar productores |
+| `isCertified(address)` | Lectura pública | `hasRole(PRODUCER_ROLE, account)`, para cumplir `IVerifier` |
+| `hasRole(bytes32, address)` | Lectura pública | Consulta genérica de `AccessControl` |
+
+### 6.2. Lectura de roles desde la DApp
+
+[`frontend/modules/roles.js`](../frontend/modules/roles.js) resuelve los tres roles en cada carga:
+
+* `isConsumer` → `accessManager.hasRole(CONSUMER_ROLE, address)`
+* `isInspector` → `accessManager.hasRole(INSPECTOR_ROLE, address)`
+* `isProducer` → `qrNode.isCertified(address)` — **se lee del nodo QR, no del `PRODUCER_ROLE`**, lo que explica la primera limitación de la sección 5.
