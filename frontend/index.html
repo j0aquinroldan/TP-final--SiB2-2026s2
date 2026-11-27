@@ -84,8 +84,8 @@
     .dao-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0 .75rem; }
     .dao-filter-bar label { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
     .dao-filter-bar input[type="checkbox"] { width: auto; margin: 0; }
-    .dao-proposals { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: .75rem; }
-    .proposal-card { background: #fff; border: 1px solid #e6edf5; border-radius: 10px; padding: .9rem; display: flex; flex-direction: column; gap: .35rem; }
+    .dao-proposals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: .75rem; }
+    .proposal-card { background: #fff; border: 1px solid #e6edf5; border-radius: 10px; padding: .9rem; display: flex; min-width: 0; overflow-wrap: anywhere; word-break: break-word; flex-direction: column; gap: .35rem; }
     .proposal-card h4 { margin: 0; font-size: 1rem; }
     .proposal-card p { margin: 0; font-size: .88rem; }
     .proposal-card code { background: #f1f5f9; border-radius: 4px; padding: .05rem .3rem; font-size: .8rem; }
