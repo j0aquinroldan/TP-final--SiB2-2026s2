@@ -244,7 +244,7 @@ function renderFilters(allProposals, visibleCount) {
     return `
         <div class="dao-filter-bar">
             <label>
-                Estado
+                <b> Estado </b>
                 <select id="dao-filter-status" class="history-status-select">
                     ${STATUS_FILTERS.map((filter) => `
                         <option value="${filter.value}" ${filter.value === statusFilter ? "selected" : ""}>
@@ -287,7 +287,7 @@ function renderProposalCard(proposal, quorum, chainTimestamp) {
         buttons.push(`<button class="btn-vote" data-id="${proposal.id}">Emitir mi voto</button>`);
     }
     if (proposal.status === "Succeeded") {
-        buttons.push(`<button class="btn-execute" data-id="${proposal.id}">Ejecutar</button>`);
+        buttons.push(`<button class="btn-execute" data-id="${proposal.id}">Ejecutar propuesta</button>`);
     }
     if (proposal.isMine && votingOpen && !quorumReached) {
         buttons.push(`<button class="btn-cancel-proposal danger" data-id="${proposal.id}">Cancelar mi propuesta</button>`);
