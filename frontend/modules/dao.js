@@ -29,11 +29,11 @@ const STATUS_FILTERS = [
 ];
 
 const STATUS_BADGES = {
-    Active: "🟢 En votación",
-    Succeeded: "✅ Aprobada (quórum alcanzado)",
-    Executed: "🔵 Ejecutada",
-    Defeated: "❌ Rechazada (no alcanzó quórum)",
-    Canceled: "🔴 Cancelada",
+    Active: { icon: "🟢", label: "En votación", tone: "" },
+    Succeeded: { icon: "✅", label: "Aprobada (quórum alcanzado)", tone: "success" },
+    Executed: { icon: "🔵", label: "Ejecutada", tone: "success" },
+    Defeated: { icon: "❌", label: "Rechazada (sin quórum)", tone: "danger" },
+    Canceled: { icon: "🔴", label: "Cancelada", tone: "muted" },
 };
 
 let proposalRefreshTimer = null;
@@ -135,7 +135,7 @@ export async function initDAOModule(state) {
     if (!proposalsContainer) return;
 
     if (!proposalsContainer.dataset.rendered) {
-        proposalsContainer.innerHTML = "<p>Cargando propuestas de la blockchain...</p>";
+        proposalsContainer.innerHTML = '<p class="legend">Cargando propuestas de la blockchain...</p>';
     }
 
     try {
@@ -155,13 +155,13 @@ export async function initDAOModule(state) {
             filter.match(proposal) && (!onlyMineFilter || proposal.isMine)
         );
 
-        proposalsContainer.style.color = "";
+        proposalsContainer.classList.remove("transaction-error");
         proposalsContainer.innerHTML = `
             ${renderForms()}
             ${renderFilters(proposals, visible.length)}
-            <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="dao-proposals">
                 ${visible.length === 0
-                    ? `<p>${escapeHtml(emptyMessage(proposals.length))}</p>`
+                    ? `<p class="legend">${escapeHtml(emptyMessage(proposals.length))}</p>`
                     : visible
                         .slice()
                         .sort((a, b) => b.id - a.id)
@@ -185,7 +185,7 @@ export async function initDAOModule(state) {
         console.error("Error al cargar propuestas:", error);
         delete proposalsContainer.dataset.rendered;
         proposalsContainer.textContent = error?.message || "Error al conectar con el contrato de la DAO on-chain.";
-        proposalsContainer.style.color = "red";
+        proposalsContainer.classList.add("transaction-error");
     }
 }
 
@@ -197,39 +197,35 @@ function emptyMessage(totalProposals) {
 
 function renderForms() {
     return `
-        <div style="display: grid; gap: 12px; margin-bottom: 20px;">
-            <div style="padding: 15px; background: #f9f9f9; border-radius: 8px; border: 1px solid #ddd;">
-                <h4 style="margin-top: 0; color: #1b5e20;">Crear Nueva Propuesta Comunitaria</h4>
-                <input type="text" id="input-proposal-desc" placeholder="Describe tu propuesta (ej: Paneles en la plaza principal)..." style="width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
-                <button id="btn-create-proposal" style="background: #2e7d32; color: white; padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">
-                    Publicar Propuesta On-Chain
-                </button>
+        <div class="dao-forms">
+            <div class="dao-form-card">
+                <h3>Crear nueva propuesta comunitaria</h3>
+                <p class="legend">Cualquier vecino registrado puede proponer; se decide por votación.</p>
+                <div class="dao-form">
+                    <input type="text" id="input-proposal-desc" placeholder="Describí tu propuesta (ej: Paneles en la plaza principal)" />
+                    <button type="button" id="btn-create-proposal">Publicar propuesta</button>
+                </div>
             </div>
 
-            <div style="padding: 15px; background: #f4f8fc; border-radius: 8px; border: 1px solid #d6e4f0;">
-                <h4 style="margin-top: 0; color: #0277bd;">Inspectores Técnicos</h4>
-                <p class="legend" style="margin: 0 0 8px;">
+            <div class="dao-form-card">
+                <h3>Inspectores técnicos</h3>
+                <p class="legend">
                     El alta y la baja de inspectores no tienen administrador: cualquier vecino registrado
-                    puede proponer la wallet de un candidato (sea propia o de un tercero) y, al alcanzar
+                    puede proponer la wallet de un candidato (propia o de un tercero) y, al alcanzar
                     el quórum, la propuesta se ejecuta con una firma. La DAO llama a
                     <code>assignInspector()</code> o <code>revokeInspector()</code> en el
                     <code>CommunityAccessManager</code>.
                 </p>
-                <form id="propose-inspector-form" style="display: grid; gap: 8px;">
-                    <label style="display: grid; gap: 4px;">
-                        <span>Acción a proponer</span>
-                        <select id="input-inspector-action" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                <form id="propose-inspector-form" class="dao-form">
+                    <label>Acción a proponer
+                        <select id="input-inspector-action">
                             <option value="assignInspector">Asignar el rol de Inspector Técnico</option>
                             <option value="revokeInspector">Revocar el rol de Inspector Técnico</option>
                         </select>
                     </label>
-                    <input type="text" id="input-inspector-address" placeholder="Wallet del candidato (0x...)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" required />
-                    <input type="text" id="input-inspector-reason" placeholder="Motivo o antecedentes (opcional)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
-                    <div>
-                        <button type="submit" style="background: #0277bd; color: white; padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">
-                            Proponer a la DAO
-                        </button>
-                    </div>
+                    <input type="text" id="input-inspector-address" placeholder="Wallet del candidato (0x...)" required />
+                    <input type="text" id="input-inspector-reason" placeholder="Motivo o antecedentes (opcional)" />
+                    <button type="submit">Proponer Inspector a la Comunidad</button>
                     <p id="inspector-proposal-status" class="legend" style="margin: 0;"></p>
                 </form>
             </div>
@@ -246,10 +242,10 @@ function renderFilters(allProposals, visibleCount) {
     }, {});
 
     return `
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; padding: 10px 12px; background: #fff; border: 1px solid #e6edf5; border-radius: 8px;">
-            <label style="display: flex; align-items: center; gap: 6px;">
-                <strong>Estado:</strong>
-                <select id="dao-filter-status" style="padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px;">
+        <div class="dao-filter-bar">
+            <label>
+                Estado
+                <select id="dao-filter-status" class="history-status-select">
                     ${STATUS_FILTERS.map((filter) => `
                         <option value="${filter.value}" ${filter.value === statusFilter ? "selected" : ""}>
                             ${escapeHtml(filter.label)} (${counts[filter.value]})
@@ -257,59 +253,62 @@ function renderFilters(allProposals, visibleCount) {
                     `).join("")}
                 </select>
             </label>
-            <label style="display: flex; align-items: center; gap: 6px;">
+            <label>
                 <input type="checkbox" id="dao-filter-mine" ${onlyMineFilter ? "checked" : ""} />
-                Solo las propuestas que yo propuse
+                Solo las que yo propuse
             </label>
-            <span class="legend">Mostrando ${visibleCount} de ${allProposals.length} propuestas.</span>
+            <span class="legend" style="margin: 0;">Mostrando ${visibleCount} de ${allProposals.length} propuestas.</span>
         </div>
     `;
 }
 
 function renderProposalCard(proposal, quorum, chainTimestamp) {
-    const badge = STATUS_BADGES[proposal.status] || proposal.status;
+    const badge = STATUS_BADGES[proposal.status] || { label: proposal.status, tone: "muted" };
     const deadlineDate = new Date(proposal.deadline * 1000).toLocaleString();
     const votingOpen = chainTimestamp < proposal.deadline && !proposal.executed && !proposal.canceled;
     const quorumReached = proposal.voteCount >= quorum;
     const proposerUrl = getAddressExplorerUrl(proposal.proposer);
 
     const countdown = proposal.status === "Active"
-        ? `<p class="proposal-countdown" data-active="true" data-deadline="${proposal.deadline}" style="margin: 4px 0;"><strong>Tiempo restante:</strong> ${formatCountdown(proposal.deadline - chainTimestamp)}</p>`
-        : `<p style="margin: 4px 0;"><strong>Tiempo restante:</strong> ${
+        ? `<p class="proposal-countdown" data-active="true" data-deadline="${proposal.deadline}"><strong>Tiempo restante:</strong> ${formatCountdown(proposal.deadline - chainTimestamp)}</p>`
+        : `<p><strong>Tiempo restante:</strong> ${
             quorumReached && votingOpen
                 ? "No aplica: el quórum ya se alcanzó y la propuesta puede ejecutarse ahora."
                 : "Votación finalizada"
         }</p>`;
 
     const actionBlock = proposal.action
-        ? `<p style="margin: 4px 0;"><strong>Acción on-chain:</strong> <code>${escapeHtml(proposal.action.summary)}</code>
-             <br><small>Destino: ${escapeHtml(proposal.action.contract || "contrato externo")} · ${escapeHtml(proposal.action.target)}</small></p>`
+        ? `<p><strong>Acción on-chain:</strong> <code>${escapeHtml(proposal.action.summary)}</code>
+             <br><span class="legend">Destino: ${escapeHtml(proposal.action.contract || "contrato externo")} · ${escapeHtml(proposal.action.target)}</span></p>`
         : "";
 
     const buttons = [];
     if (votingOpen && !proposal.hasVoted) {
-        buttons.push(`<button class="btn btn-vote" data-id="${proposal.id}" style="background: #2e7d32; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">Emitir mi Voto</button>`);
+        buttons.push(`<button class="btn-vote" data-id="${proposal.id}">Emitir mi voto</button>`);
     }
     if (proposal.status === "Succeeded") {
-        buttons.push(`<button class="btn btn-execute" data-id="${proposal.id}" style="background: #0277bd; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">Ejecutar</button>`);
+        buttons.push(`<button class="btn-execute" data-id="${proposal.id}">Ejecutar</button>`);
     }
     if (proposal.isMine && votingOpen && !quorumReached) {
-        buttons.push(`<button class="btn btn-cancel-proposal" data-id="${proposal.id}" style="background: #b71c1c; color: white; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer;">Cancelar mi propuesta</button>`);
+        buttons.push(`<button class="btn-cancel-proposal danger" data-id="${proposal.id}">Cancelar mi propuesta</button>`);
     }
 
     return `
-        <div style="border: 1px solid #ddd; padding: 15px; border-radius: 6px; background: #fff;" data-proposal-card="${proposal.id}">
-            <h4 style="margin-top: 0;">Propuesta #${proposal.id}: ${escapeHtml(proposal.description)}</h4>
-            <p style="margin: 4px 0;"><strong>Creador:</strong>
-                <small>${proposerUrl ? `<a href="${proposerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(proposal.proposer)}</a>` : escapeHtml(proposal.proposer)}</small>
-                ${proposal.isMine ? '<span style="background:#e8f5e9;color:#1b5e20;border-radius:4px;padding:1px 6px;font-size:.75rem;">la propuse yo</span>' : ""}
+        <div class="proposal-card" data-proposal-card="${proposal.id}">
+            <div class="proposal-head">
+                <span class="eyebrow">Propuesta #${proposal.id}</span>
+                <span class="badge ${badge.tone}">${badge.icon ? `${badge.icon} ` : ""}${escapeHtml(badge.label)}</span>
+            </div>
+            <h4>${escapeHtml(proposal.description)}</h4>
+            <p><strong>Creador:</strong>
+                ${proposerUrl ? `<a href="${proposerUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(proposal.proposer)}</a>` : escapeHtml(proposal.proposer)}
+                ${proposal.isMine ? '<span class="badge success">la propuse yo</span>' : ""}
             </p>
-            <p style="margin: 4px 0;"><strong>Votos Base:</strong> ${proposal.voteCount} / ${quorum} (Quórum mínimo)${quorumReached ? " ✅" : ""}</p>
-            <p style="margin: 4px 0;"><strong>Cierre de votación:</strong> ${escapeHtml(deadlineDate)}</p>
+            <p><strong>Votos:</strong> ${proposal.voteCount} / ${quorum} (quórum mínimo)${quorumReached ? ' <span class="badge success">quórum alcanzado</span>' : ""}${proposal.hasVoted ? ' <span class="badge muted">ya votaste</span>' : ""}</p>
+            <p><strong>Cierre de votación:</strong> ${escapeHtml(deadlineDate)}</p>
             ${countdown}
             ${actionBlock}
-            <p style="margin: 4px 0;"><small>Estado: <strong>${escapeHtml(badge)}</strong>${proposal.hasVoted ? " · ya emitiste tu voto" : ""}</small></p>
-            <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">${buttons.join("")}</div>
+            <div class="proposal-actions">${buttons.join("")}</div>
         </div>
     `;
 }

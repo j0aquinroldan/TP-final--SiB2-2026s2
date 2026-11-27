@@ -74,6 +74,34 @@
     .contract-chip-name { font-weight: 600; }
     .contract-chip-addr { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; color: #475569; }
     .section-contracts-empty { font-style: italic; color: #64748b; }
+    .dao-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .dao-form-card { background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; }
+    .dao-form-card h3 { margin-bottom: .35rem; }
+    .dao-form { display: grid; gap: .6rem; margin-top: .6rem; }
+    .dao-form label { display: grid; gap: .25rem; font-size: .85rem; color: #64748b; }
+    .dao-form input, .dao-form select { width: 100%; box-sizing: border-box; margin: 0; padding: .5rem; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; color: #172033; background: #fff; }
+    .dao-form button { justify-self: start; }
+    .dao-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0 .75rem; }
+    .dao-filter-bar label { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
+    .dao-filter-bar input[type="checkbox"] { width: auto; margin: 0; }
+    .dao-proposals { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: .75rem; }
+    .proposal-card { background: #fff; border: 1px solid #e6edf5; border-radius: 10px; padding: .9rem; display: flex; flex-direction: column; gap: .35rem; }
+    .proposal-card h4 { margin: 0; font-size: 1rem; }
+    .proposal-card p { margin: 0; font-size: .88rem; }
+    .proposal-card code { background: #f1f5f9; border-radius: 4px; padding: .05rem .3rem; font-size: .8rem; }
+    .proposal-card a { color: #1769aa; }
+    .proposal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+    .proposal-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: .5rem; }
+    .proposal-actions button { font-size: .85rem; padding: .4rem .7rem; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.secondary { background: #e8edf4; color: #334155; }
+    button.secondary:hover { background: #dbe3ee; }
+    .badge { display: inline-block; white-space: nowrap; border-radius: 999px; padding: .15rem .55rem; font-size: .74rem; font-weight: 700; background: #e8f1f8; color: #1769aa; border: 1px solid #cfe0ee; }
+    .badge.success { background: #edf7f1; color: #17643a; border-color: #bfe3cd; }
+    .badge.warn { background: #fff7e6; color: #b45309; border-color: #f5dba8; }
+    .badge.danger { background: #fef2f2; color: #b42318; border-color: #f5c6c2; }
+    .badge.muted { background: #f1f5f9; color: #64748b; border-color: #dfe6f0; }
     @media (max-width: 700px) { body { padding: .8rem; } .meter-layout { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
     .site-footer { margin-top: 2rem; padding: 1rem 0; border-top: 1px solid #dfe6f0; text-align: center; font-size: .88rem; color: #64748b; }
     .site-footer p { margin: 0; }
@@ -123,7 +151,7 @@
 
     <section id="panel-governance" class="tab-panel" role="tabpanel">
       <h2>Gobernanza de la Comunidad</h2>
-      <div id="dao-member-status" style="margin-bottom:15px;">Estado: miembro verificado</div>
+      <div id="dao-member-status" class="legend" style="margin-bottom:1rem;">Estado: miembro verificado</div>
       <h3>Propuestas de la comunidad</h3>
       <p class="legend">
         Se muestran las propuestas en curso. Usá los filtros para ver el historial completo
@@ -264,17 +292,23 @@
 
     <section id="panel-inspector" class="tab-panel" role="tabpanel">
       <h2>Módulo de Auditoría y Certificación (Inspector)</h2>
-      <p>Como Inspector Técnico matriculado, podés certificar el hardware de los prosumidores en campo.</p>
-      <form id="form-certify-producer">
-        <label>Payload del QR:</label>
-        <input type="text" id="device-qr-input" placeholder="Escaneá el QR del medidor" style="width: 22rem;" required />
-        <button type="button" id="start-qr-scanner">Escanear QR</button>
-        <button type="button" id="stop-qr-scanner" style="display: none;">Cerrar cámara</button>
-        <div id="qr-reader" hidden></div>
-        <p id="qr-scanner-status" class="legend"></p>
-        <button type="submit">Certificar dispositivo (On-Chain)</button>
-      </form>
-      <p class="legend">El QR contiene el identificador del medidor y la wallet del productor. La DApp deriva el hash que se registra en el contrato.</p>
+      <p class="legend">Como Inspector Técnico matriculado, podés certificar el hardware de los prosumidores en campo.</p>
+      <div class="dao-form-card" style="margin-top: 1rem;">
+        <h3>Certificar dispositivo</h3>
+        <form id="form-certify-producer" class="dao-form">
+          <label>Payload del QR
+            <input type="text" id="device-qr-input" placeholder="Escaneá el QR del medidor" required />
+          </label>
+          <div class="proposal-actions" style="padding-top: 0;">
+            <button type="button" id="start-qr-scanner" class="secondary">Escanear QR</button>
+            <button type="button" id="stop-qr-scanner" class="secondary" style="display: none;">Cerrar cámara</button>
+          </div>
+          <div id="qr-reader" hidden></div>
+          <p id="qr-scanner-status" class="legend" style="margin: 0;"></p>
+          <button type="submit">Certificar dispositivo (On-Chain)</button>
+        </form>
+        <p class="legend">El QR contiene el identificador del medidor y la wallet del productor. La DApp deriva el hash que se registra en el contrato.</p>
+      </div>
     </section>
   </main>
 
