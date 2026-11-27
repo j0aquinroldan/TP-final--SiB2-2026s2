@@ -1,9 +1,14 @@
-import { connectWallet, disconnectWallet, getUserAddress } from "./wallet.js";
+import {
+    connectWallet,
+    disconnectWallet,
+    getUserAddress,
+    restoreWalletSession
+} from "./wallet.js";
 import { getCurrentUserRole, registerAsConsumer, certifyProducer } from "./modules/roles.js";
 import { render as renderEnergyModule } from "./modules/energy.js";
 import { initDAOModule } from "./modules/dao.js";
 import { initCertificatesModule } from "./modules/certificates.js";
-import { initServicesModule } from './modules/services.js';
+import { initServicesModule } from "./modules/services.js";
 import { initReservationsModule } from "./modules/reservations.js";
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
 import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
@@ -28,6 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let qrScanner = null;
     let qrScanHandled = false;
 
+    await restoreWalletSession();
     await refreshUserInterface();
     renderAllSectionFooters();
     document.querySelectorAll("[data-tab]").forEach((button) => {
@@ -171,7 +177,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        if (btnConnect) btnConnect.innerText = `Conectado: ${address.substring(0, 6)}...`;
+        if (btnConnect) btnConnect.innerText = `Conectado: ${address}`;
         if (btnDisconnect) btnDisconnect.style.display = "inline-block";
 
         const roles = await getCurrentUserRole();
