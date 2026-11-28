@@ -35,8 +35,8 @@ contract SharedAssetNFT is ERC1155 {
         bool completed;
     }
 
-    ISharedAssetAccessManager public immutable accessManager;
-    address public immutable communityDAO;
+    ISharedAssetAccessManager public accessManager;
+    address public communityDAO;
     uint256 public nextAssetId;
 
     mapping(uint256 => Asset) public assets;
@@ -57,6 +57,8 @@ contract SharedAssetNFT is ERC1155 {
     event AssetReserved(uint256 indexed assetId, uint256 indexed slotId, address indexed reserver);
     event ReservationCancelled(uint256 indexed assetId, uint256 indexed slotId, address indexed reserver);
     event ReservationCompleted(uint256 indexed assetId, uint256 indexed slotId, address indexed reserver);
+    event CommunityDAOUpdated(address indexed newDAO);
+    event AccessManagerUpdated(address indexed newAccessManager);
 
     constructor(address dao_, address accessManager_) ERC1155("") {
         require(dao_ != address(0), "SharedAssetNFT: DAO is zero address");
@@ -76,6 +78,20 @@ contract SharedAssetNFT is ERC1155 {
             "SharedAssetNFT: Not a registered neighbor"
         );
         _;
+    }
+
+    /// @notice Actualiza la direccion del contrato de gobernanza / DAO.
+    function setCommunityDAO(address newDAO) external onlyDAO {
+        require(newDAO != address(0), "SharedAssetNFT: DAO is zero address");
+        communityDAO = newDAO;
+        emit CommunityDAOUpdated(newDAO);
+    }
+
+    /// @notice Actualiza la direccion del contrato AccessManager.
+    function setAccessManager(address newAccessManager) external onlyDAO {
+        require(newAccessManager != address(0), "SharedAssetNFT: Access manager is zero address");
+        accessManager = ISharedAssetAccessManager(newAccessManager);
+        emit AccessManagerUpdated(newAccessManager);
     }
 
     function createAsset(
