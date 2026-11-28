@@ -14,7 +14,7 @@ export const ADDRESSES = {
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
   CommunityCredit: "0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D",
-  SharedAssetNFT: "0xCd5c0439DE72af602480622053fc3d02b32C1082",
+  SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
