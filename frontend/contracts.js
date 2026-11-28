@@ -8,13 +8,13 @@ export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
   EnergyToken:  "0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C",
   EnergyMarket: "0xc9F46FBA814F919e3E5cbe9502f57dc7926aeb49",
-  AccessManager: "0x9Bf2Bf820Ca351B87c9AC82C842cd70214aDdB3A",
+  AccessManager: "0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
-  CommunityDAO: "0x349F7B461Be2352DC37f42891a91950AE9FF986E",
+  CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
   CommunityCredit: "0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D",
-  SharedAssetNFT: "0xCd5c0439DE72af602480622053fc3d02b32C1082",
+  SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
 };
 
 // ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
@@ -83,6 +83,11 @@ export const ABI = {
     "function hasMemberVoted(uint256 proposalId, address member) view returns (bool)",
     "function getState(uint256 proposalId) view returns (string)",
     "function proposalActions(uint256 proposalId) view returns (address target,uint256 value,bytes data)",
+    "event ProposalCreated(uint256 indexed proposalId,address indexed proposer,string description,uint256 deadline)",
+    "event Voted(uint256 indexed proposalId,address indexed voter)",
+    "event QuorumReached(uint256 indexed proposalId,uint256 voteCount,uint256 reachedAt)",
+    "event ProposalExecuted(uint256 indexed proposalId,address indexed executor)",
+    "event ProposalCanceled(uint256 indexed proposalId)",
     "event ProposalActionCreated(uint256 indexed proposalId,address indexed target,uint256 value)"
   ],
   SharedAssetNFT: [
@@ -168,6 +173,9 @@ export const ACCESS_MANAGER_ABI = [
     "function certifyProducerFromQr(address producerWallet, address inspector) external",
     "function revokeProducerFromQr(address producerWallet) external",
     "function assignInspector(address account) external",
+    "function revokeInspector(address account) external",
+    "event AssignedInspector(address indexed account)",
+    "event RevokedInspector(address indexed account)",
     "function isCertifiedProducer(address account) view returns (bool)",
     "event RegisteredConsumer(address indexed account)",
     "event CertifiedProducer(address indexed producer, address indexed inspector)",

@@ -64,8 +64,8 @@ El registro en el sistema se realiza de forma auto-soberana utilizando billetera
 3. **Alta como Vecino Productor (Prosumidor):**
    El vecino genera desde el panel de Energía el QR de su medidor (payload JSON con `meterId` + `producer`). Un Inspector valida en campo la existencia física del hardware escaneando ese QR, y la DApp deriva el `deviceHash` y envía `certifyDevice(producer, deviceHash)`. El `QRVerificationNode` registra el dispositivo y sincroniza el `PRODUCER_ROLE`, habilitando la acuñación de `EnergyToken`.
 
-4. **Alta como Inspector Técnico:**
-   El permiso de auditoría técnica se concede ejecutando `assignInspector(account)`, función restringida con el modificador `onlyDAO`: solo el contrato `CommunityDAO` puede invocarla, a través de una propuesta con acción aprobada por la comunidad.
+4. **Alta y baja como Inspector Técnico:**
+   El permiso de auditoría técnica se concede con `assignInspector(account)` y se retira con `revokeInspector(account)`; ambas llevan el modificador `onlyDAO`, así que solo el contrato `CommunityDAO` puede invocarlas. Desde el panel de Gobernanza **cualquier vecino registrado propone la wallet de un candidato —la propia o la de un tercero—** (`createProposalWithAction` con el calldata correspondiente), el barrio vota y, al alcanzarse el quórum, la propuesta se ejecuta con **una sola firma**. El candidato no necesita estar registrado ni firmar nada: el requisito de ser miembro recae sobre quien propone. Un inspector también puede renunciar por su cuenta con `renounceRole()`.
 
 5. **Baja voluntaria del rol Productor:**
    El propio productor puede ejecutar `revokeDevice()` para liberar su medidor y perder el `PRODUCER_ROLE`. Un Inspector también puede revocarlo con `revokeProducer(producerWallet)`, en cuyo caso la cuenta queda como consumidor.
@@ -92,7 +92,7 @@ El acceso a las vistas de la DApp y la ejecución de métodos en los contratos i
 
 4. **Smart Contract DAO (Gobernanza Automatizada - Sin Admin Central):**
    * **Perfil:** El propio protocolo actuando como entidad ejecutora autónoma.
-   * **Acciones:** No existe un usuario o entidad `Admin` con `DEFAULT_ADMIN_ROLE`. `CommunityDAO` es la única dirección autorizada a ejecutar `assignInspector()`, `setQrVerifier()`, `setDaoContract()` y `SharedAssetNFT.createAsset()`.
+   * **Acciones:** No existe un usuario o entidad `Admin` con `DEFAULT_ADMIN_ROLE`. `CommunityDAO` es la única dirección autorizada a ejecutar `assignInspector()`, `revokeInspector()`, `setQrVerifier()`, `setDaoContract()` y `SharedAssetNFT.createAsset()`.
 
 ### 4.2. Matriz de Permisos
 
@@ -100,8 +100,8 @@ El acceso a las vistas de la DApp y la ejecución de métodos en los contratos i
 | :--- | :--- | :--- |
 | **Consumidor** | Auto-registro público (`registerAsConsumer()`) | Comprar energía P2P, quemar kWh, publicar/contratar servicios, reservar activos, crear propuestas y emitir **1 Voto** |
 | **Productor** | `certifyDevice()` firmado por un Inspector | Todo lo anterior + `claimEnergy()` en el generador y publicar ofertas de venta en `EnergyMarket` |
-| **Inspector** | `assignInspector()` ejecutado por la DAO | Certificar y revocar productores en campo mediante QR |
-| **CommunityDAO** | Implementación del protocolo | Asignar inspectores, fijar el verificador QR, crear activos compartidos y ejecutar cualquier acción aprobada por votación |
+| **Inspector** | `assignInspector()` ejecutado por la DAO; baja por `revokeInspector()` o renuncia propia | Certificar y revocar productores en campo mediante QR |
+| **CommunityDAO** | Implementación del protocolo | Asignar y revocar inspectores, fijar el verificador QR, crear activos compartidos y ejecutar cualquier acción aprobada por votación |
 
 ---
 
@@ -198,13 +198,27 @@ Para garantizar una democracia barrial real y evitar que los propietarios con ma
 | :--- | :--- |
 | `VOTING_DURATION` | 2 minutos (acelerado para la demo) |
 | `MIN_QUORUM` | 2 votos |
-| Modelo de voto | Solo votos a favor; la propuesta prospera si alcanza el quórum al cerrar |
+| Modelo de voto | Solo votos a favor; la propuesta prospera **apenas alcanza el quórum**, sin esperar el cierre |
 | Estados (`getState`) | `Active` · `Succeeded` · `Defeated` · `Executed` · `Canceled` |
 
 1. **Propuesta:** Cualquier vecino registrado puede presentar un proyecto con `createProposal(description)` o, si debe disparar una acción on-chain, con `createProposalWithAction(description, target, value, data)`.
-2. **Votación:** Durante el período definido, cada miembro emite su voto único desde la DApp, que muestra una cuenta regresiva sincronizada con el *timestamp* del último bloque.
-3. **Cancelación:** El autor puede cancelar su propia propuesta mientras la votación siga abierta.
-4. **Ejecución Automática:** Cerrado el plazo y alcanzado el quórum, cualquiera puede llamar `executeProposal(id)`; el contrato ejecuta `target.call{value}(data)` y propaga el *revert* del destino si la llamada falla. Así se dan de alta activos compartidos o inspectores sin intervención humana privilegiada.
+2. **Votación:** Cada miembro emite su voto único desde la DApp, que muestra una cuenta regresiva sincronizada con el *timestamp* del último bloque.
+3. **Aprobación inmediata:** El voto que alcanza `MIN_QUORUM` emite `QuorumReached` y la propuesta pasa a `Succeeded` en el acto, aunque todavía quede tiempo de votación.
+4. **Cancelación:** El autor puede cancelar su propia propuesta mientras la votación siga abierta **y no haya alcanzado el quórum**: una vez aprobada por la comunidad, ya no puede retirarla.
+5. **Ejecución:** Alcanzado el quórum, cualquiera puede llamar `executeProposal(id)` con una sola firma; el contrato ejecuta `target.call{value}(data)` y propaga el *revert* del destino si la llamada falla. Así se dan de alta activos compartidos o inspectores sin intervención humana privilegiada.
+
+### 6.2.1. Panel de propuestas
+
+La pestaña de Gobernanza muestra por defecto las propuestas **en curso** (en votación y
+aprobadas) y permite filtrar el historial por estado (`En votación`, `Listas para ejecutar`,
+`Ejecutadas`, `Rechazadas`, `Canceladas`, `Todas`) y acotarlo a **las propuestas propias**.
+El panel relee los estados on-chain de forma periódica: cuando otro vecino emite el voto que
+da el quórum, el botón de ejecución aparece sin recargar la página.
+
+El alta y la baja de inspectores se proponen desde el mismo panel con el formulario
+*"Inspectores Técnicos"*, que codifica `assignInspector(address)` o `revokeInspector(address)`
+contra el `CommunityAccessManager` según la acción elegida. La DApp decodifica el calldata de
+cada propuesta y lo muestra en la tarjeta (`assignInspector(0x...)`), para que nadie vote a ciegas.
 
 ### 6.3. Presupuesto Participativo
 
@@ -311,7 +325,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 ```
 .
 ├── contracts/
-│   ├── CommunityAccessManager.sol   # RBAC on-chain (AccessControl) + puente con el nodo QR
+│   ├── CommunityAccessManager.sol   # RBAC on-chain (AccessControl), alta/baja de inspectores por DAO y puente con el nodo QR
 │   ├── CommunityDAO.sol             # Propuestas, voto 1:1, ejecución de acciones arbitrarias
 │   ├── CommunityCredit.sol          # ERC-20 + Banco de Tiempo con escrow
 │   ├── EnergyToken.sol              # ERC-20 de kWh, 0 decimales, mint restringido al generador
@@ -332,7 +346,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │   └── modules/
 │       ├── roles.js                 # Lectura de roles, registro y certificación/revocación
 │       ├── energy.js                # Dashboard, generación, venta, compra y quema de kWh
-│       ├── dao.js                   # Propuestas, voto, cuenta regresiva y ejecución
+│       ├── dao.js                   # Propuestas, voto, filtros, alta de inspectores y ejecución
 │       ├── certificates.js          # Hitos de 100 kWh, galería de NFTs y beneficios
 │       ├── services.js              # Banco de Tiempo: publicar, contratar, custodia e historial
 │       ├── reservations.js          # Activos, slots, QR de activos y propuesta de alta
@@ -380,6 +394,8 @@ Existe una dependencia circular de configuración: el AccessManager recibe la di
 10. `SharedAssetNFT(communityDAO, accessManager)`.
 11. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC).
 
+> **Atención: las direcciones de la tabla anterior corresponden al despliegue previo a los últimos cambios.** `CommunityDAO` (lógica de quórum) y `CommunityAccessManager` (`revokeInspector()`) fueron modificados y **requieren redeploy**. Como `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, el redeploy es en cascada: hay que volver a desplegar los cuatro contratos y ejecutar `EnergyToken.setVerifier(nuevoQrNode)`. Los balances de kWh, CCREDIT y los NFTs se conservan; **los roles y el registro de dispositivos no**: cada vecino debe registrarse de nuevo y cada productor recertificar su medidor. El procedimiento completo, incluida la ventana de bootstrap para nombrar el primer inspector, está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
+
 El detalle completo, incluido el alta de activos vía propuesta con calldata, está en [docs/DEPLOY_SHARED_ASSET.md](docs/DEPLOY_SHARED_ASSET.md) y [docs/CAMBIOS_GENERACION_SIMULADA.md](docs/CAMBIOS_GENERACION_SIMULADA.md).
 
 ---
@@ -412,6 +428,9 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 - [x] Mercado P2P de energía con custodia, compras parciales y cancelación.
 - [x] Certificación de medidores por QR, con generación del QR, escaneo con cámara y revocación.
 - [x] DAO con 1 miembro = 1 voto, cuenta regresiva, cancelación y ejecución de acciones arbitrarias.
+- [x] Ejecución de propuestas apenas se alcanza el quórum, sin esperar el cierre de la votación.
+- [x] Alta **y baja** de inspectores propuesta, votada y ejecutada desde el panel de Gobernanza (`assignInspector` / `revokeInspector`).
+- [x] Filtros de propuestas por estado y por autor, con acceso al historial completo.
 - [x] Banco de Tiempo con escrow, doble confirmación, reembolso e historial filtrable.
 - [x] Activos compartidos con alta vía propuesta DAO, reservas por slots, cancelación y finalización anticipada.
 - [x] `GreenCertificate` con hitos cada 100 kWh, galería de NFTs y panel de beneficios.
@@ -441,6 +460,10 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 | `claimGreenCertificate` es pública | Cualquiera puede acuñar un certificado con el texto que quiera; el control de hitos vive en el frontend ("guardián off-chain") | Validar el hito on-chain contra la generación acumulada |
 | Hitos medidos sobre el **balance** de kWh | Vender o quemar tokens reduce el balance y, por lo tanto, el progreso mostrado hacia el próximo hito | Llevar un acumulado histórico de generación |
 | Parámetros de la DAO acelerados | `VOTING_DURATION` de 2 minutos y quórum de 2 son valores de demo | Parametrizar por gobernanza |
+| Ejecución apenas hay quórum | Una propuesta se ejecuta con el mínimo de votos aunque el resto del barrio no se haya expresado todavía | Subir el quórum o exigir un porcentaje del padrón |
+| Sin evidencia documental de la votación | El resultado solo queda en los eventos `Voted` / `ProposalExecuted`: no hay un resumen publicado de quién votó qué | Publicar un acta verificable al ejecutar la propuesta |
+| El candidato a inspector no consiente | `assignInspector()` otorga el rol a una wallet que nunca firmó nada; la DApp le mostrará la pestaña de Inspector a alguien que quizá no pidió serlo | Exigir una aceptación previa del candidato, o un alta en dos pasos |
+| El primer inspector depende del bootstrap | Como el alta exige quórum, en una red nueva el inspector inicial debe nombrarse mientras el deployer todavía es la DAO provisoria | Aceptado: es la única ventana sin gobernanza del despliegue |
 | Un hash no es cifrado | Un `meterId` corto o predecible puede descubrirse por fuerza bruta | IDs con suficiente entropía y, si hace falta, una sal secreta |
 | `MockVerifier` aún listado en el frontend | Es un contrato de desarrollo que certifica a cualquiera | Quitarlo de `ADDRESSES` en la versión final |
 | Tope de 24 h simuladas | La energía no reclamada tras 24 minutos reales se pierde | Aceptado para la demo |
@@ -457,6 +480,7 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 | [docs/CAMBIOS_QR.md](docs/CAMBIOS_QR.md) | Alcance, flujo y orden de deploy del módulo de certificación por QR |
 | [docs/CAMBIOS_GENERACION_SIMULADA.md](docs/CAMBIOS_GENERACION_SIMULADA.md) | Generador solar simulado, cambios por contrato, deuda técnica y próximos pasos |
 | [docs/DEPLOY_SHARED_ASSET.md](docs/DEPLOY_SHARED_ASSET.md) | Reglas de `SharedAssetNFT`, bootstrap del despliegue y alta de activos mediante propuesta de la DAO |
+| [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md) | Ejecución por quórum, alta y baja de inspectores por votación, filtros del panel y redeploy en cascada |
 
 ---
 

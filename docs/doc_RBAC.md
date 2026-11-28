@@ -56,14 +56,26 @@ bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
 * **Evento emitido:** `RegisteredConsumer(address indexed account)`.
 
 ### 2.2. Inspector Técnico (`INSPECTOR_ROLE`)
-* **Mecanismo de Alta:** **Gobernanza Automatizada vía Smart Contract DAO**.
-* **Descripción:** Para evitar que una sola persona decida quién es auditor, `assignInspector(address)` lleva el modificador `onlyDAO`: únicamente la dirección registrada en `daoContract` puede ejecutarla.
-* **Flujo:**
-  1. El profesional (electricista o técnico matriculado) abre una propuesta en `CommunityDAO` adjuntando sus credenciales en la descripción.
-  2. La propuesta debe crearse con `createProposalWithAction(descripcion, accessManager, 0, calldata)`, donde el `calldata` codifica `assignInspector(walletDelProfesional)`. Una propuesta simple (`createProposal`) deja constancia del acuerdo pero **no concede el rol**.
-  3. La comunidad vota bajo el principio de **1 Miembro = 1 Voto Base**.
-  4. Cerrado el plazo y alcanzado el quórum, `executeProposal()` hace que la DAO ejecute la llamada *on-chain* y otorgue el `INSPECTOR_ROLE`.
-* **Evento emitido:** solo el `RoleGranted` estándar de `AccessControl` (el contrato no define un evento propio para esta alta).
+* **Mecanismo de Alta y de Baja:** **Gobernanza Automatizada vía Smart Contract DAO**.
+* **Descripción:** Para evitar que una sola persona decida quién es auditor, `assignInspector(address)` y `revokeInspector(address)` llevan el modificador `onlyDAO`: únicamente la dirección registrada en `daoContract` puede ejecutarlas.
+
+#### Quién postula a un inspector
+
+**Cualquier vecino con `CONSUMER_ROLE` puede proponer cualquier wallet**, sea la propia o la de un tercero. Las dos variantes son válidas y se hacen desde el mismo formulario:
+
+* **Autopostulación:** el técnico se registra como consumidor y propone su propia wallet, adjuntando sus credenciales en la descripción de la propuesta.
+* **Postulación por un tercero:** un vecino propone la wallet del electricista del barrio.
+
+El requisito de `CONSUMER_ROLE` recae sobre **quien propone** (es el `onlyMember` de `createProposalWithAction`), **no sobre el candidato**: `assignInspector(account)` concede el rol a la dirección indicada sin exigirle que esté registrada ni que firme nada. El candidato es un sujeto pasivo del trámite y se entera cuando el rol ya está otorgado.
+
+* **Flujo de alta:**
+  1. Desde el panel de Gobernanza, un vecino registrado completa el formulario *Inspectores Técnicos* con la acción **Asignar**, la wallet del candidato y el motivo.
+  2. La DApp arma la propuesta con `createProposalWithAction(descripcion, accessManager, 0, calldata)`, donde el `calldata` codifica `assignInspector(walletDelCandidato)`. Una propuesta simple (`createProposal`) deja constancia del acuerdo pero **no concede el rol**: sin `calldata` no hay nada que ejecutar.
+  3. La comunidad vota bajo el principio de **1 Miembro = 1 Voto Base**. La DApp muestra la acción decodificada (`assignInspector(0x...)`) en la tarjeta de la propuesta, para que nadie vote a ciegas.
+  4. Apenas se alcanza el quórum —sin esperar a que cierre el plazo— cualquier miembro firma `executeProposal(proposalId)`: la DAO ejecuta la llamada *on-chain* y otorga el `INSPECTOR_ROLE`. Ver [CAMBIOS_DAO.md](CAMBIOS_DAO.md).
+* **Flujo de baja:** idéntico, eligiendo la acción **Revocar** en el mismo formulario. El `calldata` codifica `revokeInspector(walletDelInspector)`, que revierte con `La cuenta no es inspector` si esa wallet no tiene el rol. La baja no toca el `CONSUMER_ROLE`: el ex inspector sigue siendo un vecino más.
+* **Renuncia:** el propio inspector puede abandonar el rol sin pasar por la DAO, llamando `renounceRole(INSPECTOR_ROLE, suWallet)` de `AccessControl`.
+* **Eventos emitidos:** `AssignedInspector(address indexed account)` y `RevokedInspector(address indexed account)`, además del `RoleGranted` / `RoleRevoked` estándar de `AccessControl` y del `ProposalExecuted` de la DAO.
 
 ### 2.3. Vecino Productor / Prosumidor (`PRODUCER_ROLE`)
 * **Mecanismo de Alta:** **Certificación de Campo Móvil por Código QR**.
@@ -109,8 +121,8 @@ bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
 | :--- | :--- | :--- |
 | **Consumidor** | Auto-registro público (`registerAsConsumer`) | Comprar energía P2P y quemar kWh, publicar y contratar servicios del Banco de Tiempo, reservar espacios y herramientas, crear propuestas y emitir **1 Voto Base** |
 | **Productor** | `certifyDevice()` firmado por un Inspector | Todo lo anterior + reclamar la energía generada (`claimEnergy()`) y publicar ofertas de venta en `EnergyMarket` |
-| **Inspector** | `assignInspector()` ejecutado por la DAO | Certificar hardware en campo (`certifyDevice`) y revocar productores (`revokeProducer`) |
-| **CommunityDAO** | Implementación del protocolo | `assignInspector()`, `setQrVerifier()`, `setDaoContract()`, `SharedAssetNFT.createAsset()` y cualquier llamada aprobada por votación |
+| **Inspector** | `assignInspector()` ejecutado por la DAO; se da de baja con `revokeInspector()` por el mismo camino | Certificar hardware en campo (`certifyDevice`) y revocar productores (`revokeProducer`) |
+| **CommunityDAO** | Implementación del protocolo | `assignInspector()`, `revokeInspector()`, `setQrVerifier()`, `setDaoContract()`, `SharedAssetNFT.createAsset()` y cualquier llamada aprobada por votación |
 
 > El rol de Inspector **no interviene** en `SharedAssetNFT`: el alta de activos compartidos la ejecuta la DAO y las reservas las hace cada vecino con `CONSUMER_ROLE`. No hay certificación de herramientas en campo en esta versión.
 
@@ -131,10 +143,10 @@ bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
 
 ## 4. Garantías de Seguridad e Inmutabilidad
 
-1. **Ausencia de `DEFAULT_ADMIN_ROLE`:** el constructor de `CommunityAccessManager` **no concede el rol de administrador a nadie**, ni siquiera al deployer. Ninguna clave privada puede llamar `grantRole()` ni `revokeRole()` directamente: las funciones administrativas de `AccessControl` quedan inutilizables y todo cambio de rol debe pasar por las funciones acotadas del contrato (`registerAsConsumer`, `assignInspector`, `certifyProducerFromQr`, `revokeProducer`, `revokeProducerFromQr`).
+1. **Ausencia de `DEFAULT_ADMIN_ROLE`:** el constructor de `CommunityAccessManager` **no concede el rol de administrador a nadie**, ni siquiera al deployer. Ninguna clave privada puede llamar `grantRole()` ni `revokeRole()` directamente: las funciones administrativas de `AccessControl` quedan inutilizables y todo cambio de rol debe pasar por las funciones acotadas del contrato (`registerAsConsumer`, `assignInspector`, `revokeInspector`, `certifyProducerFromQr`, `revokeProducer`, `revokeProducerFromQr`).
 2. **Transferencia de Gobernanza al Contrato DAO:** la administración del registro queda asignada a la dirección almacenada en `daoContract`, que solo puede cambiarse mediante `setDaoContract()` y bajo el modificador `onlyDAO`.
    * **Caveat del bootstrap:** como el constructor de `CommunityAccessManager` exige una dirección de DAO y la DAO a su vez necesita la del AccessManager, el despliegue arranca con la **wallet del deployer** como DAO provisoria. Esa wallet conserva todos los permisos de gobernanza hasta que se ejecuta `setDaoContract(communityDAO)`. Verificar `daoContract()` después del despliegue es parte del checklist.
-3. **Auditabilidad:** las altas y bajas emiten eventos *on-chain* — `RegisteredConsumer`, `CertifiedProducer`, `RevokedProducer`, `DaoContractUpdated`, `QrVerifierUpdated` y, en el nodo QR, `DeviceCertified` — garantizando la trazabilidad histórica. El alta de inspectores no tiene evento propio: queda registrada en el `RoleGranted` estándar de `AccessControl` y en el `ProposalExecuted` de la DAO.
+3. **Auditabilidad:** las altas y bajas emiten eventos *on-chain* — `RegisteredConsumer`, `AssignedInspector`, `RevokedInspector`, `CertifiedProducer`, `RevokedProducer`, `DaoContractUpdated`, `QrVerifierUpdated` y, en el nodo QR, `DeviceCertified` — garantizando la trazabilidad histórica. En el caso de los inspectores, además, el `ProposalExecuted` de la DAO permite rastrear qué votación habilitó cada alta o baja.
 4. **Separación de poderes:** quien certifica (Inspector) no es quien lo habilita (DAO), y el contrato que registra el hardware (`QRVerificationNode`) no puede conceder roles por sí solo: necesita estar declarado como `qrVerifier` por la DAO.
 
 ---
@@ -144,7 +156,6 @@ bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
 | Limitación | Implicancia | Resolución prevista |
 | :--- | :--- | :--- |
 | **La revocación por inspector no desactiva la generación** | `revokeProducer()` solo quita el `PRODUCER_ROLE` en el AccessManager, pero no toca el estado de `QRVerificationNode`. Como el `verifier` del `EnergyToken` es el nodo QR, la wallet revocada **sigue pudiendo acuñar kWh** y la DApp la sigue mostrando como productora. Solo `revokeDevice()`, ejecutado por el propio productor, cierra el circuito | Que `revokeProducer()` llame al nodo QR, o unificar la fuente de verdad apuntando el `verifier` del token al AccessManager |
-| **No se puede revocar el `INSPECTOR_ROLE`** | La DAO puede nombrar inspectores pero no removerlos. Un inspector comprometido solo puede salir renunciando él mismo (`renounceRole`) | Agregar `revokeInspector(address)` con modificador `onlyDAO` |
 | **No se puede revocar el `CONSUMER_ROLE`** | Una wallet registrada es miembro votante para siempre | Aceptado: refuerza el carácter auto-soberano; revisable si hace falta expulsar cuentas |
 | **Una persona puede registrar varias wallets** | La regla "1 Miembro = 1 Voto" se sostiene a nivel wallet, no a nivel persona u hogar. Un vecino con varias direcciones multiplica su poder de voto y puede alcanzar el quórum de 2 por su cuenta | Prueba de unicidad (registro notarial del hogar, atestación social o identidad verificable) |
 | **El inspector puede certificar wallets propias** | Al ser la tasa de generación idéntica para todos, certificar varias wallets multiplica los kWh que entran al sistema | Fijar la capacidad por productor al momento de certificar |
@@ -162,6 +173,7 @@ bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
 | :--- | :--- | :--- |
 | `registerAsConsumer()` | Cualquiera, para sí mismo | Concede `CONSUMER_ROLE` |
 | `assignInspector(address)` | `onlyDAO` | Concede `INSPECTOR_ROLE` |
+| `revokeInspector(address)` | `onlyDAO` | Revoca `INSPECTOR_ROLE` (revierte si la cuenta no lo tiene) |
 | `certifyProducerFromQr(producer, inspector)` | Solo `qrVerifier` | Concede `PRODUCER_ROLE` |
 | `revokeProducerFromQr(producer)` | Solo `qrVerifier` | Revoca `PRODUCER_ROLE` |
 | `revokeProducer(producer)` | `onlyRole(INSPECTOR_ROLE)` | Revoca `PRODUCER_ROLE` y concede `CONSUMER_ROLE` |

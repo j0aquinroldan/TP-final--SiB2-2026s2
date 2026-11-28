@@ -41,7 +41,8 @@ contract CommunityDAO is ERC1155Holder {
 
     event ProposalCreated(uint256 indexed proposalId, address indexed proposer, string description, uint256 deadline);
     event Voted(uint256 indexed proposalId, address indexed voter);
-    event ProposalExecuted(uint256 indexed proposalId);
+    event QuorumReached(uint256 indexed proposalId, uint256 voteCount, uint256 reachedAt);
+    event ProposalExecuted(uint256 indexed proposalId, address indexed executor);
     event ProposalActionCreated(uint256 indexed proposalId, address indexed target, uint256 value);
     event ProposalCanceled(uint256 indexed proposalId);
 
@@ -86,19 +87,25 @@ contract CommunityDAO is ERC1155Holder {
         require(block.timestamp < p.deadline, "CommunityDAO: Voting period has ended");
         require(!p.hasVoted[msg.sender], "CommunityDAO: Member already voted");
         require(!p.canceled, "CommunityDAO: Proposal was canceled");
+        require(!p.executed, "CommunityDAO: Proposal already executed");
 
         p.hasVoted[msg.sender] = true;
         p.voteCount += 1;
 
         emit Voted(proposalId, msg.sender);
+
+        // Al alcanzar el quorum la propuesta queda aprobada y ejecutable de inmediato,
+        // sin esperar a que se agote el plazo de votacion.
+        if (p.voteCount == MIN_QUORUM) {
+            emit QuorumReached(proposalId, p.voteCount, block.timestamp);
+        }
     }
 
-    /// @notice Ejecuta la propuesta si finalizo el plazo y alcanzo el quorum
+    /// @notice Ejecuta la propuesta apenas alcanza el quorum, sin esperar el cierre de la votacion.
     function executeProposal(uint256 proposalId) external {
         require(proposalId > 0 && proposalId <= proposalCount, "CommunityDAO: Invalid proposal");
         Proposal storage p = proposals[proposalId];
 
-        require(block.timestamp >= p.deadline, "CommunityDAO: Voting period still active");
         require(!p.executed, "CommunityDAO: Proposal already executed");
         require(!p.canceled, "CommunityDAO: Proposal was canceled");
         require(p.voteCount >= MIN_QUORUM, "CommunityDAO: Did not reach minimum quorum");
@@ -115,17 +122,20 @@ contract CommunityDAO is ERC1155Holder {
             }
         }
 
-        emit ProposalExecuted(proposalId);
+        emit ProposalExecuted(proposalId, msg.sender);
     }
 
-    /// @notice Permite al creador cancelar su propuesta mientras siga activa
+    /// @notice Permite al creador cancelar su propuesta mientras siga activa y sin quorum
     function cancelProposal(uint256 proposalId) external {
         require(proposalId > 0 && proposalId <= proposalCount, "CommunityDAO: Invalid proposal");
         Proposal storage p = proposals[proposalId];
 
         require(msg.sender == p.proposer, "CommunityDAO: Only proposer can cancel");
         require(!p.executed, "CommunityDAO: Cannot cancel executed proposal");
+        require(!p.canceled, "CommunityDAO: Proposal was canceled");
         require(block.timestamp < p.deadline, "CommunityDAO: Voting period ended");
+        // Una vez que la comunidad aprobo la propuesta el autor ya no puede retirarla.
+        require(p.voteCount < MIN_QUORUM, "CommunityDAO: Proposal already reached quorum");
 
         p.canceled = true;
         emit ProposalCanceled(proposalId);
@@ -143,8 +153,9 @@ contract CommunityDAO is ERC1155Holder {
 
         if (p.canceled) return "Canceled";
         if (p.executed) return "Executed";
-        if(block.timestamp < p.deadline) return "Active";
+        // El quorum manda sobre el plazo: apenas se alcanza, la propuesta queda aprobada.
         if (p.voteCount >= MIN_QUORUM) return "Succeeded";
+        if (block.timestamp < p.deadline) return "Active";
         return "Defeated";
     }
 
