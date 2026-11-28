@@ -140,6 +140,7 @@
     <button type="button" role="tab" class="active" data-tab="energy">Energía</button>
     <button type="button" role="tab" data-tab="governance">Propuestas y Votación</button>
     <button type="button" role="tab" data-tab="certificates">Certificados</button>
+    <button type="button" role="tab" data-tab="credits">Comprar CCREDIT</button>
     <button type="button" role="tab" data-tab="services">Servicios Barriales</button>
     <button type="button" role="tab" data-tab="reservations">Espacios y Herramientas Comunes</button>
     <button type="button" role="tab" data-tab="inspector" id="inspector-tab" style="display:none;">Inspector</button>
@@ -168,6 +169,35 @@
       <div id="nft-gallery-container"></div>
       <h3>Beneficios activos desbloqueados</h3>
       <div id="active-benefits-container"></div>
+    </section>
+
+    <section id="panel-credits" class="tab-panel" role="tabpanel">
+      <h2>Comprar CommunityCredit</h2>
+      <p class="legend">Adquirí CCREDIT con ETH para contratar servicios del barrio. La compra se realiza al tipo de cambio fijo del contrato.</p>
+      <div class="dashboard-grid">
+        <div class="metric">
+          <span class="eyebrow">Tu saldo</span>
+          <strong id="purchase-credits-balance">Cargando...</strong>
+        </div>
+        <div class="metric">
+          <span class="eyebrow">Tipo de cambio</span>
+          <strong id="purchase-credits-rate">Cargando...</strong>
+        </div>
+        <div class="metric">
+          <span class="eyebrow">Supply disponible</span>
+          <strong id="purchase-credits-supply">Cargando...</strong>
+        </div>
+      </div>
+      <div class="dao-form-card" style="margin-top: 1rem;">
+        <form id="purchase-credits-form" class="dao-form">
+          <label>ETH a convertir
+            <input id="purchase-credits-amount" type="text" inputmode="decimal" placeholder="0.01" pattern="^[0-9]+([.][0-9]{1,18})?$" required />
+          </label>
+          <p id="purchase-credits-estimate" class="legend" style="margin: 0;">Ingresá un monto para estimar los CCREDIT que recibirás.</p>
+          <p id="purchase-credits-status" class="legend" style="margin: 0;" aria-live="polite"></p>
+          <button type="submit" disabled>Comprar CCREDIT</button>
+        </form>
+      </div>
     </section>
 
     <section id="panel-services" class="tab-panel" role="tabpanel">

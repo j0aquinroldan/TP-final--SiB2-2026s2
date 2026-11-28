@@ -92,6 +92,7 @@ export function renderAllSectionFooters() {
     { el: document.getElementById("panel-energy"), key: "energy" },
     { el: document.getElementById("panel-governance"), key: "governance" },
     { el: document.getElementById("panel-certificates"), key: "certificates" },
+    { el: document.getElementById("panel-credits"), key: "credits" },
     { el: document.getElementById("panel-services"), key: "services" },
     { el: document.getElementById("panel-reservations"), key: "reservations" },
     { el: document.getElementById("panel-inspector"), key: "inspector" },

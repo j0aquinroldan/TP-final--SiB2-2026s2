@@ -158,6 +158,7 @@ El contrato implementa una máquina de estados de cinco posiciones con escrow y 
 * Los `CCREDIT` quedan retenidos por el propio contrato mientras el servicio está en curso.
 * El proveedor no puede cobrar por su cuenta: necesita que el cliente confirme.
 * El cliente puede pedir el reembolso mientras los fondos sigan en custodia.
+* Los vecinos registrados como consumidores pueden comprar CCREDIT en la pestaña correspondiente de la DApp: `buyTokens()` convierte ETH a una tasa fija de **1 ETH = 10.000 CCREDIT**, sujeta al tope de supply del contrato.
 * La DApp muestra el historial filtrable por alcance (mis servicios / todo el barrio), rol (proveedor / cliente) y estado.
 
 ### 5.4. Funcionamiento del `SharedAssetNFT` (ERC-1155)

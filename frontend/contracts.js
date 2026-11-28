@@ -13,7 +13,7 @@ export const ADDRESSES = {
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
   GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
-  CommunityCredit: "0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D",
+  CommunityCredit: "0x54ad84a69C5212406B616fAbE93251570b72Ec6c",
   SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
 };
 
@@ -121,7 +121,7 @@ export const ABI = {
   ],
   CommunityCredit: [
     // Constructor & ERC20 estándar
-    "constructor(uint256 initialSupply)",
+    "constructor(uint256 initialSupply, uint256 maxSupply_, address accessManager_)",
     "function name() view returns (string)",
     "function symbol() view returns (string)",
     "function decimals() view returns (uint8)",
@@ -137,6 +137,13 @@ export const ABI = {
     "function mint(address to, uint256 amount)",
     "function renounceOwnership()",
     "function transferOwnership(address newOwner)",
+
+    // Compra y venta de CCREDIT
+    "function TOKENS_PER_ETH() view returns (uint256)",
+    "function maxSupply() view returns (uint256)",
+    "function accessManager() view returns (address)",
+    "function buyTokens() payable",
+    "function sellTokens(uint256 amount)",
 
     // Estado y lectura de servicios
     "function serviceCounter() view returns (uint256)",
@@ -158,7 +165,9 @@ export const ABI = {
     "event ServiceHired(uint256 indexed id, address indexed client)",
     "event ProviderMarkedCompleted(uint256 indexed id, address indexed provider)",
     "event ServiceCompleted(uint256 indexed id, address indexed provider, address indexed client)",
-    "event ServiceCancelled(uint256 indexed serviceId, address indexed actor, bool refundedClient)"
+    "event ServiceCancelled(uint256 indexed serviceId, address indexed actor, bool refundedClient)",
+    "event TokensPurchased(address indexed buyer, uint256 ethPaid, uint256 tokensReceived)",
+    "event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived)"
   ]
 };
 
@@ -220,6 +229,9 @@ export const SECTION_CONTRACTS = {
     "EnergyToken",
   ],
   services: [
+    "CommunityCredit",
+  ],
+  credits: [
     "CommunityCredit",
   ],
   reservations: [
