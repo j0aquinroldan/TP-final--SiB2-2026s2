@@ -8,6 +8,7 @@ import { getCurrentUserRole, registerAsConsumer, certifyProducer } from "./modul
 import { render as renderEnergyModule } from "./modules/energy.js";
 import { initDAOModule } from "./modules/dao.js";
 import { initCertificatesModule } from "./modules/certificates.js";
+import { initCreditsModule } from "./modules/credits.js";
 import { initServicesModule } from "./modules/services.js";
 import { initReservationsModule } from "./modules/reservations.js";
 import { ADDRESSES, ABI, SOLAR_GENERATOR_ABI } from "./contracts.js";
@@ -244,6 +245,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 await initDAOModule(window.state);
                 await initCertificatesModule(window.state);
+                await initCreditsModule(window.state);
                 await initServicesModule(provider, signer);
                 await initReservationsModule(window.state);
             } catch (err) {

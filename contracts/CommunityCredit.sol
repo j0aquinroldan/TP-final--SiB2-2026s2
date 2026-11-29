@@ -3,12 +3,21 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+// Interfaz minima del CommunityAccessManager (mismo patron que usa CommunityDAO)
+interface ICommunityAccessManager {
+    function hasRole(bytes32 role, address account) external view returns (bool);
+    function CONSUMER_ROLE() external view returns (bytes32);
+}
 
 /**
  * @title CommunityCredit
  * @dev Token ERC-20 utilitario y sistema de Banco de Tiempo / Servicios Barriales P2P con Custodia (Escrow).
+ *      Los vecinos registrados (CONSUMER_ROLE) pueden comprar y vender CCREDIT contra ETH a tasa fija.
+ *      El supply total esta limitado por `maxSupply`.
  */
-contract CommunityCredit is ERC20, Ownable {
+contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
 
     enum ServiceStatus {
         Available,                 // 0: Publicado y disponible
@@ -28,6 +37,13 @@ contract CommunityCredit is ERC20, Ownable {
         address client;
     }
 
+    // --- Compra / venta ---
+    /// @notice Tasa fija: 1 ETH = 10.000 CCREDIT
+    uint256 public constant TOKENS_PER_ETH = 10_000;
+    /// @notice Tope maximo de supply (en unidades base, 18 decimales)
+    uint256 public immutable maxSupply;
+    ICommunityAccessManager public immutable accessManager;
+
     uint256 public serviceCounter;
     mapping(uint256 => Service) public services;
 
@@ -37,12 +53,68 @@ contract CommunityCredit is ERC20, Ownable {
     event ServiceCompleted(uint256 indexed id, address indexed provider, address indexed client);
     event ServiceCancelled(uint256 indexed serviceId, address indexed actor, bool refundedClient);
 
-    constructor(uint256 initialSupply) ERC20("Community Credit", "CCREDIT") Ownable(msg.sender) {
+    event TokensPurchased(address indexed buyer, uint256 ethPaid, uint256 tokensReceived);
+    event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived);
+
+    // Solo vecinos registrados como consumidores en el AccessManager
+    modifier onlyConsumer() {
+        require(
+            accessManager.hasRole(accessManager.CONSUMER_ROLE(), msg.sender),
+            "Error: Debes estar registrado como consumidor"
+        );
+        _;
+    }
+
+    /**
+     * @param initialSupply     Supply inicial en tokens enteros (puede ser 0)
+     * @param maxSupply_        Tope maximo de supply en tokens enteros
+     * @param accessManager_    Direccion del CommunityAccessManager
+     */
+    constructor(uint256 initialSupply, uint256 maxSupply_, address accessManager_)
+        ERC20("Community Credit", "CCREDIT")
+        Ownable(msg.sender)
+    {
+        require(accessManager_ != address(0), "Error: AccessManager invalido");
+        require(maxSupply_ > 0, "Error: El tope debe ser mayor a 0");
+        require(initialSupply <= maxSupply_, "Error: El supply inicial supera el tope");
+
+        accessManager = ICommunityAccessManager(accessManager_);
+        maxSupply = maxSupply_ * 10 ** decimals();
         _mint(msg.sender, initialSupply * 10 ** decimals());
     }
 
+    // --- Mint con tope (solo owner) ---
     function mint(address to, uint256 amount) public onlyOwner {
+        require(totalSupply() + amount <= maxSupply, "Error: Se supera el tope de supply");
         _mint(to, amount);
+    }
+
+    // --- Compra de CCREDIT con ETH (solo consumers) ---
+    function buyTokens() external payable onlyConsumer nonReentrant {
+        require(msg.value > 0, "Error: Debes enviar ETH");
+
+        uint256 amount = msg.value * TOKENS_PER_ETH; // msg.value en wei (18 dec), igual que el token
+        require(totalSupply() + amount <= maxSupply, "Error: Se supera el tope de supply");
+
+        _mint(msg.sender, amount);
+
+        emit TokensPurchased(msg.sender, msg.value, amount);
+    }
+
+    // --- Venta de CCREDIT por ETH (solo consumers): se queman los tokens y se paga desde la reserva ---
+    function sellTokens(uint256 amount) external onlyConsumer nonReentrant {
+        uint256 ethOut = amount / TOKENS_PER_ETH;
+        require(ethOut > 0, "Error: Cantidad demasiado baja");
+        require(address(this).balance >= ethOut, "Error: Reserva de ETH insuficiente");
+
+        // Se quema solo lo que se paga (sin perdida de resto por redondeo)
+        uint256 tokensToBurn = ethOut * TOKENS_PER_ETH;
+        _burn(msg.sender, tokensToBurn);
+
+        (bool ok, ) = payable(msg.sender).call{value: ethOut}("");
+        require(ok, "Error: Fallo el envio de ETH");
+
+        emit TokensSold(msg.sender, tokensToBurn, ethOut);
     }
 
     // --- 1. Publicación de habilidades ---
@@ -68,6 +140,7 @@ contract CommunityCredit is ERC20, Ownable {
     // --- 2. Contratación con custodia temporal (Escrow) ---
     function hireService(uint256 serviceId) external {
         Service storage service = services[serviceId];
+        require(service.provider != address(0), "Error: El servicio no existe");
         require(service.status == ServiceStatus.Available, "Error: El servicio no esta disponible");
         require(msg.sender != service.provider, "Error: No puedes contratar tu propio servicio");
 

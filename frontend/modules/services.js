@@ -45,6 +45,10 @@ export async function initServicesModule(arg1, arg2) {
     }
 }
 
+export async function refreshServicesCreditBalance() {
+    await updateBalance();
+}
+
 function setupHistoryFilterControls() {
     const btnMine = document.getElementById("filter-my-services");
     const btnAll = document.getElementById("filter-all-services");
@@ -101,7 +105,7 @@ async function updateBalance() {
         const normalizedBalance = Number(formatted).toFixed(2);
 
         balanceDiv.innerText = `${normalizedBalance} CCREDIT`;
-        renderSectionContractsFooter(document.getElementById("panel-services") || container.closest("section"), "services");
+        renderSectionContractsFooter(document.getElementById("panel-services"), "services");
     } catch (err) {
         console.error("Error al obtener saldo de CCREDIT:", err);
     }
