@@ -140,6 +140,7 @@ La energía no se acuña libremente: el flujo es **"reclamar energía generada"*
 * El vendedor aprueba al mercado y publica una oferta con `createListing(amount, pricePerKwh)`; los kWh quedan **en custodia del contrato**.
 * El comprador aprueba al mercado por `amount * pricePerKwh` CCREDIT y ejecuta `buy(id, amount)`: recibe los tokens y el pago en CCREDIT se transfiere directamente al vendedor en la misma transacción (protegida con `ReentrancyGuard`).
 * El vendedor puede retirar el remanente con `cancelListing(id)`. Las ofertas admiten compras parciales.
+* **Trazabilidad on-chain:** cada compra queda registrada como un `Trade` (`listingId`, vendedor, comprador, kWh, precio congelado, CCREDIT pagados y `timestamp`), indexado por comprador, por vendedor y por oferta. La `Listing` guarda además `status` (`Active` / `Sold` / `Cancelled`), `initialAmount`, `createdAt`, `closedAt` y la **procedencia** de la energía (`sellerCertified`, `generatorAtList`, `sellerGeneratedAtList`). `marketSummary(address)` devuelve los acumulados para el dashboard y `listingTrace(id)` la traza de una oferta. Igual que en el certificado verde, la traza vive en el **storage**, no en los eventos. Detalle completo en [docs/CAMBIOS_TRAZABILIDAD_MERCADO.md](docs/CAMBIOS_TRAZABILIDAD_MERCADO.md).
 
 ### 5.3. Banco de Tiempo con custodia (`CommunityCredit`)
 
@@ -330,7 +331,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │   ├── CommunityDAO.sol             # Propuestas, voto 1:1, ejecución de acciones arbitrarias
 │   ├── CommunityCredit.sol          # ERC-20 + Banco de Tiempo con escrow
 │   ├── EnergyToken.sol              # ERC-20 de kWh, 0 decimales, mint restringido al generador
-│   ├── EnergyMarket.sol             # Mercado P2P kWh ↔ CCREDIT con custodia
+│   ├── EnergyMarket.sol             # Mercado P2P kWh ↔ CCREDIT con custodia e historial de operaciones
 │   ├── GreenCertificate.sol         # ERC-721 de hitos ecológicos
 │   ├── QRVerificationNode.sol       # Certificación de dispositivos por deviceHash
 │   ├── SharedAssetNFT.sol           # ERC-1155 de activos comunitarios y reservas por slots
@@ -346,7 +347,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │   ├── transactions.js              # Modal de confirmación, errores traducidos y link a Etherscan
 │   └── modules/
 │       ├── roles.js                 # Lectura de roles, registro y certificación/revocación
-│       ├── energy.js                # Dashboard, generación, venta, compra y quema de kWh
+│       ├── energy.js                # Dashboard, generación, venta, compra, quema e historial filtrable del mercado
 │       ├── dao.js                   # Propuestas, voto, filtros, alta de inspectores y ejecución
 │       ├── certificates.js          # Hitos de 100 kWh, galería de NFTs y beneficios
 │       ├── services.js              # Banco de Tiempo: publicar, contratar, custodia e historial
@@ -357,6 +358,8 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
     ├── doc_RBAC.md                  # Decisiones de diseño de roles y SSI
     ├── CAMBIOS_QR.md                # Alcance y flujo de la certificación por QR
     ├── CAMBIOS_GENERACION_SIMULADA.md # Generador simulado, deuda técnica y pendientes
+    ├── CAMBIOS_DRIPPING_CERTIFICADOS.md # Dripping trazable y GreenCertificate contra el generador
+    ├── CAMBIOS_TRAZABILIDAD_MERCADO.md  # Historial de operaciones y procedencia en EnergyMarket
     └── DEPLOY_SHARED_ASSET.md       # Orden de deploy y alta de activos vía DAO
 ```
 
@@ -396,6 +399,8 @@ Existe una dependencia circular de configuración: el AccessManager recibe la di
 11. `SharedAssetNFT(communityDAO, accessManager)`.
 12. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC).
 
+> **Pendiente de redeploy (trazabilidad del mercado):** los cambios de [docs/CAMBIOS_TRAZABILIDAD_MERCADO.md](docs/CAMBIOS_TRAZABILIDAD_MERCADO.md) solo requieren desplegar de nuevo `EnergyMarket` (ningún contrato lo referencia on-chain). Como `EnergyMarket` ya estaba en la lista de abajo, **conviene hacer los dos cambios en el mismo deploy**. Se pierden las ofertas activas del mercado anterior: los kWh quedan en escrow en la dirección vieja. Recuperarlos con `cancelListing(id)` desde Remix solo sirve si `EnergyToken` **no** se redespliega en la misma tanda; si se hace junto con el dripping, esos kWh son del token viejo y ya no valen en la dApp.
+
 > **Pendiente de redeploy (dripping trazable):** los cambios de [docs/CAMBIOS_DRIPPING_CERTIFICADOS.md](docs/CAMBIOS_DRIPPING_CERTIFICADOS.md) requieren desplegar de nuevo `EnergyToken`, `SolarGeneration`, `GreenCertificate`, `CommunityCredit` y `EnergyMarket`, y pegar las direcciones en `frontend/contracts.js`. `AccessManager`, `QRVerificationNode`, `CommunityDAO` y `SharedAssetNFT` **no** se tocan, así que se conservan roles, inspectores, productores certificados, propuestas y activos compartidos. La tabla de arriba todavía muestra las direcciones del despliegue anterior.
 
 > **Sincronización de direcciones:** la tabla refleja las direcciones configuradas en `frontend/contracts.js`. Antes de usar un despliegue, comprobar que `GreenCertificate` referencia el `SolarGeneration` configurado y que `CommunityCredit` referencia tanto al `GreenCertificate` como al `AccessManager` correctos. Los cambios recientes de constructores de `GreenCertificate` y `CommunityCredit` requieren desplegar instancias nuevas y actualizar sus direcciones. Además, `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, por lo que cualquier redeploy de sus dependencias debe actualizarse en cascada. El procedimiento de migración de roles y dispositivos está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
@@ -432,6 +437,7 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 - [x] RBAC on-chain completo con auto-registro de consumidores y roles sincronizados con la DApp.
 - [x] Generación solar simulada, acuñación restringida al generador y quema de kWh al consumir.
 - [x] Mercado P2P de energía con custodia, compras parciales y cancelación.
+- [x] Trazabilidad del mercado: cada compra registrada on-chain (comprador, kWh, precio, total y fecha), estado real de cada oferta (`Active` / `Sold` / `Cancelled`), procedencia de la energía e historial filtrable por alcance, rol, estado, contraparte y rango de fechas.
 - [x] Certificación de medidores por QR, con generación del QR, escaneo con cámara y revocación.
 - [x] DAO con 1 miembro = 1 voto, cuenta regresiva, cancelación y ejecución de acciones arbitrarias.
 - [x] Ejecución de propuestas apenas se alcanza el quórum, sin esperar el cierre de la votación.
@@ -472,6 +478,9 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 | Un hash no es cifrado | Un `meterId` corto o predecible puede descubrirse por fuerza bruta | IDs con suficiente entropía y, si hace falta, una sal secreta |
 | `MockVerifier` aún listado en el frontend | Es un contrato de desarrollo que certifica a cualquiera | Quitarlo de `ADDRESSES` en la versión final |
 | Tope de 24 h simuladas | La energía no reclamada tras 24 minutos reales se pierde | Aceptado para la demo |
+| La procedencia de la energía es una heurística | `EnergyToken` es fungible: el mercado registra que el vendedor era productor certificado al publicar y cuánto llevaba generado, pero no puede probar que *esos* kWh salieron de *ese* panel | Energía no fungible (ERC-721/1155 por lote) si se necesita procedencia estricta |
+| Gas de cada compra en el mercado | `buy()` escribe un `Trade` y hace tres `push` a arrays de storage: es bastante más caro que antes | Aceptado: la trazabilidad es el objetivo del cambio |
+| `activeListingIds()` y `marketSummary()` recorren arrays | O(n) sobre el total histórico de ofertas | Alcanza para la escala de la demo; paginar con volumen real |
 | Lecturas secuenciales en los módulos | Los listados iteran contrato a contrato (`for` con `await`), lo que es lento con muchos registros | Indexar por eventos o usar multicall |
 | Sin tests | Todo se prueba directamente contra Sepolia | Agregar tests si el proyecto crece |
 
@@ -486,6 +495,8 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 | [docs/CAMBIOS_GENERACION_SIMULADA.md](docs/CAMBIOS_GENERACION_SIMULADA.md) | Generador solar simulado, cambios por contrato, deuda técnica y próximos pasos |
 | [docs/DEPLOY_SHARED_ASSET.md](docs/DEPLOY_SHARED_ASSET.md) | Reglas de `SharedAssetNFT`, bootstrap del despliegue y alta de activos mediante propuesta de la DAO |
 | [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md) | Ejecución por quórum, alta y baja de inspectores por votación, filtros del panel y redeploy en cascada |
+| [docs/CAMBIOS_DRIPPING_CERTIFICADOS.md](docs/CAMBIOS_DRIPPING_CERTIFICADOS.md) | Registro de generación del generador solar y traza de la ventana acreditada dentro del `GreenCertificate` |
+| [docs/CAMBIOS_TRAZABILIDAD_MERCADO.md](docs/CAMBIOS_TRAZABILIDAD_MERCADO.md) | Historial de operaciones del `EnergyMarket`, estado de las ofertas, procedencia de la energía y filtros del panel |
 
 ---
 

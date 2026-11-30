@@ -10,7 +10,7 @@ export const CONFIG = {
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
   EnergyToken:  "0xA1D37162A7F1da6237C49d16FcC22834647006d2", // TODO redeploy (setGenerator reemplazable)
-  EnergyMarket: "0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515", // TODO redeploy (token immutable)
+  EnergyMarket: "0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515", // TODO redeploy (token immutable + trazabilidad de operaciones)
   AccessManager: "0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
   SolarGenerator: "0xEC656468624A9e17c9Aa75703905938a51074da5", // TODO redeploy (registro de generación)
@@ -36,13 +36,42 @@ export const ABI = {
     "function setGenerator(address generator_)",
     "event GeneratorUpdated(address indexed oldGenerator, address indexed newGenerator)",
   ],
+  // El mercado guarda la traza en storage (listings + trades), no en los logs: todo el historial
+  // se reconstruye con estas lecturas, sin queryFilter. Los eventos quedan como espejo del alta.
   EnergyMarket: [
+    "function energyToken() view returns (address)",
     "function paymentToken() view returns (address)",
+    // --- Ofertas ---
     "function nextListingId() view returns (uint256)",
-    "function listings(uint256) view returns (address seller, uint256 amount, uint256 pricePerKwh)",
+    "function listings(uint256) view returns (address seller, uint8 status, bool sellerCertified, uint256 amount, uint256 initialAmount, uint256 pricePerKwh, uint64 createdAt, uint64 closedAt, uint64 tradeCount, address generatorAtList, uint256 sellerGeneratedAtList)",
+    "function activeListingIds() view returns (uint256[])",
+    "function listingsOfSeller(address) view returns (uint256[])",
+    "function listingTrace(uint256) view returns (tuple(address seller, uint8 status, bool sellerCertified, uint256 initialAmount, uint256 remainingAmount, uint256 soldAmount, uint256 pricePerKwh, uint256 createdAt, uint256 closedAt, uint256 durationSeconds, uint256 tradeCount, address generatorAtList, uint256 sellerGeneratedAtList))",
+    // --- Operaciones (lo que antes solo vivía en el evento Purchased) ---
+    "function nextTradeId() view returns (uint256)",
+    "function tradeCount() view returns (uint256)",
+    "function trades(uint256) view returns (uint256 listingId, address seller, uint64 timestamp, address buyer, uint256 amount, uint256 pricePerKwh, uint256 totalPaid)",
+    "function getTrade(uint256) view returns (tuple(uint256 listingId, address seller, uint64 timestamp, address buyer, uint256 amount, uint256 pricePerKwh, uint256 totalPaid))",
+    "function tradesOfSeller(address) view returns (uint256[])",
+    "function tradesOfBuyer(address) view returns (uint256[])",
+    "function tradesOfListing(uint256) view returns (uint256[])",
+    // --- Acumulados ---
+    "function marketSummary(address) view returns (uint256 soldKwh, uint256 boughtKwh, uint256 earned, uint256 spent, uint256 listingsCreated, uint256 tradesAsSeller, uint256 tradesAsBuyer, uint256 activeListings)",
+    "function kwhSold(address) view returns (uint256)",
+    "function kwhBought(address) view returns (uint256)",
+    "function creditsEarned(address) view returns (uint256)",
+    "function creditsSpent(address) view returns (uint256)",
+    "function totalKwhTraded() view returns (uint256)",
+    "function totalCreditsTraded() view returns (uint256)",
+    // --- Escrituras (firmas sin cambios) ---
     "function createListing(uint256,uint256) returns (uint256)",
     "function buy(uint256,uint256)",
     "function cancelListing(uint256)",
+    // --- Eventos espejo ---
+    "event Listed(uint256 indexed id, address indexed seller, uint256 amount, uint256 pricePerKwh, uint256 createdAt, bool sellerCertified, address generatorAtList)",
+    "event Purchased(uint256 indexed tradeId, uint256 indexed listingId, address indexed buyer, address seller, uint256 amount, uint256 pricePerKwh, uint256 totalPaid, uint256 timestamp)",
+    "event Cancelled(uint256 indexed id, address indexed seller, uint256 amountReturned, uint256 closedAt)",
+    "event ListingClosed(uint256 indexed id, uint8 status, uint256 closedAt)",
   ],
   // Lo cumplen MockVerifier y QRVerificationNode
   Verifier: ["function isCertified(address) view returns (bool)"],

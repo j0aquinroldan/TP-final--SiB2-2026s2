@@ -44,6 +44,14 @@ function contractErrorMessage(error) {
     ["Slot already ended", "El slot ya finalizó."],
     ["Reservation already completed", "Esta reserva ya fue completada."],
     ["Not reservation owner", "Solo quien reservó el slot puede realizar esta operación."],
+    // EnergyMarket
+    ["Listing not active", "Esa oferta ya no está activa: se vendió por completo o fue cancelada."],
+    ["Listing not found", "La oferta indicada no existe en el mercado."],
+    ["Not the seller", "Solo quien publicó la oferta puede cancelarla."],
+    ["Invalid amount", "La cantidad de kWh no es válida: tiene que ser mayor a cero y no superar lo disponible en la oferta."],
+    ["Amount is zero", "La cantidad tiene que ser mayor a cero."],
+    ["Price is zero", "El precio por kWh tiene que ser mayor a cero."],
+    ["Trade not found", "Esa operación no existe en el historial del mercado."],
   ];
   const normalizedMessage = String(message).toLowerCase();
   const match = reasonMappings.find(([reason]) => normalizedMessage.includes(reason.toLowerCase()));

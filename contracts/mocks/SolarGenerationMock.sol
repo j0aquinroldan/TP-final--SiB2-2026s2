@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {EnergyToken} from "../EnergyToken.sol";
+import {EnergyToken} from "./EnergyToken.sol";
 
 /// @title SolarGenerationMock
 /// @notice Simula la generación de un panel solar. Cada productor certificado acumula
