@@ -6,14 +6,14 @@ export const CONFIG = {
 
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
-  EnergyToken:  "0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C",
-  EnergyMarket: "0x97aB27c53F7B0009B5cb44082bc845861d42912c",
+  EnergyToken:  "0xA1D37162A7F1da6237C49d16FcC22834647006d2",
+  EnergyMarket: "0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515",
   AccessManager: "0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
-  SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
+  SolarGenerator: "0xEC656468624A9e17c9Aa75703905938a51074da5",
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
-  GreenCertificate: "0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22",
-  CommunityCredit: "0x54ad84a69C5212406B616fAbE93251570b72Ec6c",
+  GreenCertificate: "0x4cb495A317Bf30Bb3d5682966c0F6aedb6F9CB9c",
+  CommunityCredit: "0x770DfDD2B36033C954667933d37bbAe249e84dCb",
   SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
 };
 
@@ -23,6 +23,7 @@ export const ABI = {
     "function balanceOf(address) view returns (uint256)",
     "function allowance(address,address) view returns (uint256)",
     "function verifier() view returns (address)",
+    "function totalGenerated(address) view returns (uint256)",
     "function burn(uint256)",
     "function approve(address,uint256) returns (bool)",
   ],
@@ -37,9 +38,15 @@ export const ABI = {
   // Lo cumplen MockVerifier y QRVerificationNode
   Verifier: ["function isCertified(address) view returns (bool)"],
   GreenCertificate: [
-    // Función propia del contrato
-    "function claimGreenCertificate(string milestoneDescription)",
+    // Hitos y reclamo de certificados
+    "function KWH_PER_CERTIFICATE() view returns (uint256)",
+    "function energyToken() view returns (address)",
+    "function certificatesClaimed(address) view returns (uint256)",
+    "function claimableCertificates(address) view returns (uint256)",
+    "function kwhToNextCertificate(address) view returns (uint256)",
+    "function claimGreenCertificate()",
     "function certificates(uint256) view returns (string milestone, uint256 timestamp)",
+    "event CertificateMinted(address indexed producer,uint256 indexed tokenId,string milestone)",
 
     // Funciones heredadas de Ownable
     "function owner() view returns (address)",
@@ -122,7 +129,7 @@ export const ABI = {
   ],
   CommunityCredit: [
     // Constructor & ERC20 estándar
-    "constructor(uint256 initialSupply, uint256 maxSupply_, address accessManager_)",
+    "constructor(uint256 initialSupply, uint256 maxSupply_, address accessManager_, address greenCertificate_)",
     "function name() view returns (string)",
     "function symbol() view returns (string)",
     "function decimals() view returns (uint8)",
@@ -143,6 +150,10 @@ export const ABI = {
     "function TOKENS_PER_ETH() view returns (uint256)",
     "function maxSupply() view returns (uint256)",
     "function accessManager() view returns (address)",
+    "function CCREDIT_PER_CERTIFICATE() view returns (uint256)",
+    "function greenCertificate() view returns (address)",
+    "function certificateRedeemed(uint256) view returns (bool)",
+    "function redeemGreenCertificate(uint256 tokenId)",
     "function buyTokens() payable",
     "function sellTokens(uint256 amount)",
 
@@ -168,7 +179,8 @@ export const ABI = {
     "event ServiceCompleted(uint256 indexed id, address indexed provider, address indexed client)",
     "event ServiceCancelled(uint256 indexed serviceId, address indexed actor, bool refundedClient)",
     "event TokensPurchased(address indexed buyer, uint256 ethPaid, uint256 tokensReceived)",
-    "event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived)"
+    "event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived)",
+    "event CertificateRedeemed(address indexed holder,uint256 indexed tokenId,uint256 amount)"
   ]
 };
 
@@ -229,6 +241,7 @@ export const SECTION_CONTRACTS = {
   certificates: [
     "GreenCertificate",
     "EnergyToken",
+    "CommunityCredit",
   ],
   services: [
     "CommunityCredit",

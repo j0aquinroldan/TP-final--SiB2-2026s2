@@ -4,6 +4,7 @@ pragma solidity ^0.8.20;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 
 // Interfaz minima del CommunityAccessManager (mismo patron que usa CommunityDAO)
 interface ICommunityAccessManager {
@@ -44,6 +45,14 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
     uint256 public immutable maxSupply;
     ICommunityAccessManager public immutable accessManager;
 
+    // --- Canje de Green Certificates ---
+    /// @notice CCREDIT (18 decimales) que se acuñan por cada GreenCertificate canjeado (fijo).
+    uint256 public constant CCREDIT_PER_CERTIFICATE = 100 * 10 ** 18;
+    /// @notice NFT de certificados verdes que habilita el canje.
+    IERC721 public immutable greenCertificate;
+    /// @notice Un certificado se canjea una sola vez, sin importar quién lo tenga después.
+    mapping(uint256 => bool) public certificateRedeemed;
+
     uint256 public serviceCounter;
     mapping(uint256 => Service) public services;
 
@@ -55,6 +64,7 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
 
     event TokensPurchased(address indexed buyer, uint256 ethPaid, uint256 tokensReceived);
     event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived);
+    event CertificateRedeemed(address indexed holder, uint256 indexed tokenId, uint256 amount);
 
     // Solo vecinos registrados como consumidores en el AccessManager
     modifier onlyConsumer() {
@@ -69,16 +79,19 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
      * @param initialSupply     Supply inicial en tokens enteros (puede ser 0)
      * @param maxSupply_        Tope maximo de supply en tokens enteros
      * @param accessManager_    Direccion del CommunityAccessManager
+     * @param greenCertificate_ Direccion del GreenCertificate (ERC-721)
      */
-    constructor(uint256 initialSupply, uint256 maxSupply_, address accessManager_)
+    constructor(uint256 initialSupply, uint256 maxSupply_, address accessManager_, address greenCertificate_)
         ERC20("Community Credit", "CCREDIT")
         Ownable(msg.sender)
     {
         require(accessManager_ != address(0), "Error: AccessManager invalido");
+        require(greenCertificate_ != address(0), "Error: GreenCertificate invalido");
         require(maxSupply_ > 0, "Error: El tope debe ser mayor a 0");
         require(initialSupply <= maxSupply_, "Error: El supply inicial supera el tope");
 
         accessManager = ICommunityAccessManager(accessManager_);
+        greenCertificate = IERC721(greenCertificate_);
         maxSupply = maxSupply_ * 10 ** decimals();
         _mint(msg.sender, initialSupply * 10 ** decimals());
     }
@@ -87,6 +100,20 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
     function mint(address to, uint256 amount) public onlyOwner {
         require(totalSupply() + amount <= maxSupply, "Error: Se supera el tope de supply");
         _mint(to, amount);
+    }
+
+    // --- Canje de Green Certificate por CCREDIT (gate: ser dueño del certificado) ---
+    /// @notice Acuña CCREDIT_PER_CERTIFICATE al dueño actual del certificado. Cada certificado se canjea una vez.
+    function redeemGreenCertificate(uint256 tokenId) external nonReentrant {
+        require(!certificateRedeemed[tokenId], "Error: Certificado ya canjeado");
+        // ownerOf revierte si el token no existe
+        require(greenCertificate.ownerOf(tokenId) == msg.sender, "Error: No sos el dueno del certificado");
+        require(totalSupply() + CCREDIT_PER_CERTIFICATE <= maxSupply, "Error: Se supera el tope de supply");
+
+        certificateRedeemed[tokenId] = true; // efecto antes de la accion
+        _mint(msg.sender, CCREDIT_PER_CERTIFICATE);
+
+        emit CertificateRedeemed(msg.sender, tokenId, CCREDIT_PER_CERTIFICATE);
     }
 
     // --- Compra de CCREDIT con ETH (solo consumers) ---
