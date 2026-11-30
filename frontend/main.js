@@ -157,6 +157,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (tabName === "governance" && window.state) {
             await initDAOModule(window.state);
         }
+        if (tabName === "certificates" && window.state) {
+            await initCertificatesModule(window.state);
+        }
     }
 
     async function refreshUserInterface() {
