@@ -38,7 +38,7 @@ Comportamiento:
 - `pendingEnergy(address)`: función de lectura para mostrar en el dashboard lo acumulado sin duplicar la cuenta. Es opcional.
 
 ### `EnergyMarket`
-Sin cambios de código, pero **hay que redeployarlo** (ver sección 4).
+El mercado ahora recibe CCREDIT como medio de pago: su constructor requiere `EnergyToken` y `CommunityCredit`, y el comprador debe aprobar el monto en CCREDIT antes de comprar. **Hay que redeployarlo** con ambas direcciones (ver sección 4).
 
 ## 3. Orden de deploy
 
@@ -48,7 +48,8 @@ Sin cambios de código, pero **hay que redeployarlo** (ver sección 4).
 4. `EnergyToken(qrNode)`
 5. `SolarGenerationMock(token)`
 6. `token.setGenerator(generator)`
-7. `EnergyMarket(token)`
+7. `CommunityCredit(initialSupply, maxSupply, accessManager)`
+8. `EnergyMarket(token, communityCredit)`
 
 Después, con la wallet del DAO provisorio:
 - `accessManager.assignInspector(inspector)`

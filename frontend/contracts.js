@@ -7,7 +7,7 @@ export const CONFIG = {
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
   EnergyToken:  "0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C",
-  EnergyMarket: "0xc9F46FBA814F919e3E5cbe9502f57dc7926aeb49",
+  EnergyMarket: "0x97aB27c53F7B0009B5cb44082bc845861d42912c",
   AccessManager: "0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
   SolarGenerator: "0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60",
@@ -27,10 +27,11 @@ export const ABI = {
     "function approve(address,uint256) returns (bool)",
   ],
   EnergyMarket: [
+    "function paymentToken() view returns (address)",
     "function nextListingId() view returns (uint256)",
     "function listings(uint256) view returns (address seller, uint256 amount, uint256 pricePerKwh)",
     "function createListing(uint256,uint256) returns (uint256)",
-    "function buy(uint256,uint256) payable",
+    "function buy(uint256,uint256)",
     "function cancelListing(uint256)",
   ],
   // Lo cumplen MockVerifier y QRVerificationNode
@@ -216,6 +217,7 @@ export const SECTION_CONTRACTS = {
   energy: [
     "EnergyToken",
     "EnergyMarket",
+    "CommunityCredit",
     "SolarGenerator",
     "QRVerificationNode",
     "SharedAssetNFT",
