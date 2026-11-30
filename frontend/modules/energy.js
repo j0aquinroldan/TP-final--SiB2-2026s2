@@ -47,7 +47,7 @@ function renderMeterQr(root, account) {
 }
 
 export async function render(root) {
-  const { EnergyToken: token, EnergyMarket: market, SolarGenerator: generator } = window.state.contracts;
+  const { EnergyToken: token, EnergyMarket: market, SolarGenerator: generator, CommunityCredit: credit } = window.state.contracts;
   const me = window.state.account;
   const verifierAddress = await token.verifier();
   const verifier = new ethers.Contract(verifierAddress, ABI.Verifier, window.state.signer);
@@ -79,7 +79,7 @@ export async function render(root) {
     <td>#${listing.id}</td>
     <td>${short(listing.seller)}</td>
     <td>${listing.amount}</td>
-    <td>${ethers.formatEther(listing.price)} ETH</td>
+    <td>${ethers.formatEther(listing.price)} CCREDIT</td>
     <td>${listing.seller.toLowerCase() === me.toLowerCase()
       ? `<button data-cancel="${listing.id}">Cancelar</button>`
       : `<input type="number" min="1" max="${listing.amount}" value="${listing.amount}" id="q${listing.id}"><button data-buy="${listing.id}">Comprar</button>`}</td>
@@ -102,7 +102,7 @@ export async function render(root) {
     <section>
       <h2>Vender EnergyTokens</h2>
       <input id="sellAmt" type="number" min="1" placeholder="kWh">
-      <input id="sellPrice" type="text" placeholder="ETH por kWh">
+      <input id="sellPrice" type="text" placeholder="CCREDIT por kWh">
       <button id="sell">Publicar oferta</button>
     </section>` : ""}
     <section>
@@ -185,7 +185,7 @@ export async function render(root) {
         description: "Se registrará una oferta P2P con la cantidad y el precio indicados.",
         details: [
           { label: "Cantidad", value: `${quantity} kWh` },
-          { label: "Precio", value: `${root.querySelector("#sellPrice").value || "0"} ETH por kWh` },
+          { label: "Precio", value: `${root.querySelector("#sellPrice").value || "0"} CCREDIT por kWh` },
         ],
         createTransaction: () => market.createListing(quantity, price),
         onConfirmed: refresh,
@@ -194,18 +194,33 @@ export async function render(root) {
   }
 
   root.querySelectorAll("[data-buy]").forEach((button) => {
-    button.onclick = () => {
+    button.onclick = async () => {
       const listing = listings.find((item) => item.id === Number(button.dataset.buy));
       const quantity = amount(`#q${listing.id}`);
-      executeTransaction({
+      const total = quantity * listing.price;
+      const marketAddress = await market.getAddress();
+      if ((await credit.allowance(me, marketAddress)) < total) {
+        const approved = await executeTransaction({
+          title: "Autorizar CCREDIT",
+          description: "Se permitirá que EnergyMarket transfiera los CCREDIT necesarios para comprar energía.",
+          details: [
+            { label: "Monto autorizado", value: `${ethers.formatEther(total)} CCREDIT` },
+            { label: "Contrato", value: "CommunityCredit.approve()" },
+          ],
+          createTransaction: () => credit.approve(marketAddress, total),
+        });
+        if (!approved) return;
+      }
+
+      await executeTransaction({
         title: "Comprar EnergyTokens",
-        description: "Enviarás ETH al mercado y recibirás los EnergyTokens indicados.",
+        description: "Pagarás con CCREDIT al vendedor y recibirás los EnergyTokens indicados.",
         details: [
           { label: "Oferta", value: `#${listing.id}` },
           { label: "Cantidad", value: `${quantity} kWh` },
-          { label: "Total", value: `${ethers.formatEther(quantity * listing.price)} ETH` },
+          { label: "Total", value: `${ethers.formatEther(total)} CCREDIT` },
         ],
-        createTransaction: () => market.buy(listing.id, quantity, { value: quantity * listing.price }),
+        createTransaction: () => market.buy(listing.id, quantity),
         onConfirmed: refresh,
       });
     };

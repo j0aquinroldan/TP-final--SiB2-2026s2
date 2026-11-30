@@ -11,7 +11,7 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 * **Autenticación y Operación Web3:** Inicio de sesión y firma de transacciones exclusivamente mediante **MetaMask**. La identidad del vecino es su dirección pública (`0x...`) y sus roles *on-chain*; la verificación de permisos se resuelve en el contrato `CommunityAccessManager`, no en un backend.
 * **Ecosistema Multi-Token:** Integración de tokens fungibles (ERC-20) y no fungibles (ERC-721 / ERC-1155) para representar energía, créditos de tiempo, certificados de impacto y herramientas compartidas.
 * **Generación Solar Simulada On-Chain:** Un contrato generador (`SolarGeneration`) acuña los $kWh$ en función del tiempo transcurrido, con tiempo acelerado para la demo. Ningún vecino puede acuñar energía a voluntad.
-* **Mercado P2P de Excedentes:** Venta de $kWh$ entre vecinos a cambio de ETH, con los tokens retenidos en custodia por el contrato `EnergyMarket`.
+* **Mercado P2P de Excedentes:** Venta de $kWh$ entre vecinos a cambio de CCREDIT, con los tokens retenidos en custodia por el contrato `EnergyMarket`.
 * **Banco de Tiempo y Servicios Barriales:** Intercambio P2P de habilidades, reparaciones y tareas de mantenimiento del barrio mediante créditos utilitarios, con **custodia (escrow) y doble confirmación**.
 * **Biblioteca de Recursos Compartidos (`SharedAssetNFT`):** Registro y **reserva por turnos (slots)** de herramientas, baterías comunitarias y espacios comunes (ERC-1155).
 * **Gobernanza Democrática y Equitativa (DAO):** Toma de decisiones basada en el principio **1 Miembro = 1 Voto** para evitar que los dueños de más paneles solares dominen las asambleas.
@@ -137,7 +137,7 @@ La energía no se acuña libremente: el flujo es **"reclamar energía generada"*
 ### 5.2. Mercado P2P de energía (`EnergyMarket`)
 
 * El vendedor aprueba al mercado y publica una oferta con `createListing(amount, pricePerKwh)`; los kWh quedan **en custodia del contrato**.
-* El comprador ejecuta `buy(id, amount)` enviando exactamente `amount * pricePerKwh` en ETH: recibe los tokens y el ETH viaja al vendedor en la misma transacción (protegida con `ReentrancyGuard`).
+* El comprador aprueba al mercado por `amount * pricePerKwh` CCREDIT y ejecuta `buy(id, amount)`: recibe los tokens y el pago en CCREDIT se transfiere directamente al vendedor en la misma transacción (protegida con `ReentrancyGuard`).
 * El vendedor puede retirar el remanente con `cancelListing(id)`. Las ofertas admiten compras parciales.
 
 ### 5.3. Banco de Tiempo con custodia (`CommunityCredit`)
@@ -299,7 +299,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │   │   EnergyToken    │ ◄───────── │ SolarGeneration    │   │SharedAssetNFT│  │
 │   │  ERC-20 (0 dec)  │            │  (claimEnergy)     │   │   ERC-1155   │  │
 │   └────────┬─────────┘            └────────────────────┘   └──────────────┘  │
-│            │ escrow kWh ↔ ETH                                                │
+│            │ escrow kWh ↔ CCREDIT                                            │
 │   ┌────────┴─────────┐   ┌────────────────────┐   ┌────────────────────────┐ │
 │   │   EnergyMarket   │   │  CommunityCredit   │   │   GreenCertificate     │ │
 │   │  (P2P + escrow)  │   │ ERC-20 + servicios │   │       ERC-721          │ │
@@ -330,7 +330,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │   ├── CommunityDAO.sol             # Propuestas, voto 1:1, ejecución de acciones arbitrarias
 │   ├── CommunityCredit.sol          # ERC-20 + Banco de Tiempo con escrow
 │   ├── EnergyToken.sol              # ERC-20 de kWh, 0 decimales, mint restringido al generador
-│   ├── EnergyMarket.sol             # Mercado P2P kWh ↔ ETH con custodia
+│   ├── EnergyMarket.sol             # Mercado P2P kWh ↔ CCREDIT con custodia
 │   ├── GreenCertificate.sol         # ERC-721 de hitos ecológicos
 │   ├── QRVerificationNode.sol       # Certificación de dispositivos por deviceHash
 │   ├── SharedAssetNFT.sol           # ERC-1155 de activos comunitarios y reservas por slots
@@ -390,12 +390,15 @@ Existe una dependencia circular de configuración: el AccessManager recibe la di
 5. `CommunityAccessManager.setQrVerifier(qrNode)` — ya requiere una propuesta ejecutada por la DAO.
 6. `EnergyToken(qrNode)`.
 7. `SolarGeneration(energyToken)` y luego `EnergyToken.setGenerator(generator)` (irreversible: solo se puede llamar una vez).
-8. `EnergyMarket(energyToken)`.
-9. `GreenCertificate(initialOwner)` y `CommunityCredit(initialSupply)`.
-10. `SharedAssetNFT(communityDAO, accessManager)`.
-11. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC).
+8. `CommunityCredit(initialSupply, maxSupply, accessManager)`.
+9. `EnergyMarket(energyToken, communityCredit)`.
+10. `GreenCertificate(initialOwner)`.
+11. `SharedAssetNFT(communityDAO, accessManager)`.
+12. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC).
 
 > **Atención: las direcciones de la tabla anterior corresponden al despliegue previo a los últimos cambios.** `CommunityDAO` (lógica de quórum) y `CommunityAccessManager` (`revokeInspector()`) fueron modificados y **requieren redeploy**. Como `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, el redeploy es en cascada: hay que volver a desplegar los cuatro contratos y ejecutar `EnergyToken.setVerifier(nuevoQrNode)`. Los balances de kWh, CCREDIT y los NFTs se conservan; **los roles y el registro de dispositivos no**: cada vecino debe registrarse de nuevo y cada productor recertificar su medidor. El procedimiento completo, incluida la ventana de bootstrap para nombrar el primer inspector, está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
+
+> **EnergyMarket actualizado:** ahora requiere las direcciones de `EnergyToken` y `CommunityCredit` en su constructor, por lo que hay que desplegar una nueva instancia y actualizar su dirección en `frontend/contracts.js`. El precio de las ofertas está expresado en CCREDIT.
 
 El detalle completo, incluido el alta de activos vía propuesta con calldata, está en [docs/DEPLOY_SHARED_ASSET.md](docs/DEPLOY_SHARED_ASSET.md) y [docs/CAMBIOS_GENERACION_SIMULADA.md](docs/CAMBIOS_GENERACION_SIMULADA.md).
 
