@@ -48,8 +48,9 @@ El mercado ahora recibe CCREDIT como medio de pago: su constructor requiere `Ene
 4. `EnergyToken(qrNode)`
 5. `SolarGenerationMock(token)`
 6. `token.setGenerator(generator)`
-7. `CommunityCredit(initialSupply, maxSupply, accessManager)`
-8. `EnergyMarket(token, communityCredit)`
+7. `GreenCertificate(initialOwner, token)`
+8. `CommunityCredit(initialSupply, maxSupply, accessManager, greenCertificate)`
+9. `EnergyMarket(token, communityCredit)`
 
 Después, con la wallet del DAO provisorio:
 - `accessManager.assignInspector(inspector)`

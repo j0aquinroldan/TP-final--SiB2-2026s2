@@ -175,12 +175,9 @@ El contrato gestiona el **registro y el acceso por turnos** a los recursos físi
 
 ### 5.5. Usos del `GreenCertificate` (ERC-721)
 
-El NFT `GreenCertificate` se obtiene al acumular hitos de generación limpia (**1 certificado cada 100 kWh**). La DApp detecta los hitos pendientes comparando el balance de $kWh$ con la cantidad de NFTs en la wallet y propone acuñar los faltantes uno por uno. Sus usos previstos en el sistema son:
+El NFT `GreenCertificate` se obtiene cuando un productor certificado alcanza hitos de generación limpia (**1 certificado cada 100 kWh históricos**). El productor reclama cada certificado desde la DApp; el contrato valida el acumulado de generación (`totalGenerated`) y permite reclamar un certificado por transacción. Cada certificado habilita un canje único por **100 CCREDIT**: `CommunityCredit` verifica la propiedad del NFT y acuña el bono al titular.
 
-1. **Descuentos y Beneficios Barriales:** Otorga reducciones en las tarifas de mantenimiento de la micro-red y descuentos en comercios locales adheridos a la comunidad.
-2. **Subsidios e Incentivos Municipales:** Funciona como prueba criptográfica inalterable para que el vecino tramite exenciones impositivas o subsidios ecológicos ante entidades gubernamentales o municipales.
-
-El panel de Certificados muestra la galería de NFTs con su hito y fecha de emisión, la barra de progreso hacia el próximo hito y los beneficios desbloqueados.
+El panel de Certificados muestra la generación histórica, los hitos disponibles, la galería de NFTs y el estado del bono canjeable por cada certificado.
 
 ---
 
@@ -368,15 +365,15 @@ Direcciones vigentes, configuradas en [frontend/contracts.js](frontend/contracts
 
 | Contrato | Dirección |
 | :--- | :--- |
-| `CommunityAccessManager` | `0x9Bf2Bf820Ca351B87c9AC82C842cd70214aDdB3A` |
-| `CommunityDAO` | `0x349F7B461Be2352DC37f42891a91950AE9FF986E` |
+| `AccessManager` | `0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035` |
+| `CommunityDAO` | `0x3C8e801C881CB910B702B05955022817B5FF2318` |
 | `QRVerificationNode` | `0x5e428f3195198Cb50D60A94e1798f4261c875370` |
-| `EnergyToken` | `0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C` |
-| `SolarGeneration` | `0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60` |
-| `EnergyMarket` | `0x97aB27c53F7B0009B5cb44082bc845861d42912c` |
-| `GreenCertificate` | `0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22` |
-| `CommunityCredit` | `0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D` |
-| `SharedAssetNFT` | `0xCd5c0439DE72af602480622053fc3d02b32C1082` |
+| `EnergyToken` | `0xA1D37162A7F1da6237C49d16FcC22834647006d2` |
+| `SolarGenerator` | `0xEC656468624A9e17c9Aa75703905938a51074da5` |
+| `EnergyMarket` | `0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515` |
+| `GreenCertificate` | `0x4cb495A317Bf30Bb3d5682966c0F6aedb6F9CB9c` |
+| `CommunityCredit` | `0x770DfDD2B36033C954667933d37bbAe249e84dCb` |
+| `SharedAssetNFT` | `0x1FAef542473B2caee230ef20ac261F9ecBE4612C` |
 | `MockVerifier` *(solo desarrollo)* | `0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E` |
 
 ### 11.1. Orden de despliegue desde cero
@@ -390,13 +387,13 @@ Existe una dependencia circular de configuración: el AccessManager recibe la di
 5. `CommunityAccessManager.setQrVerifier(qrNode)` — ya requiere una propuesta ejecutada por la DAO.
 6. `EnergyToken(qrNode)`.
 7. `SolarGeneration(energyToken)` y luego `EnergyToken.setGenerator(generator)` (irreversible: solo se puede llamar una vez).
-8. `CommunityCredit(initialSupply, maxSupply, accessManager)`.
-9. `EnergyMarket(energyToken, communityCredit)`.
-10. `GreenCertificate(initialOwner)`.
+8. `GreenCertificate(initialOwner, energyToken)`.
+9. `CommunityCredit(initialSupply, maxSupply, accessManager, greenCertificate)`.
+10. `EnergyMarket(energyToken, communityCredit)`.
 11. `SharedAssetNFT(communityDAO, accessManager)`.
 12. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC).
 
-> **Atención: salvo `EnergyMarket`, las direcciones de la tabla corresponden al despliegue previo a los últimos cambios.** `CommunityDAO` (lógica de quórum) y `CommunityAccessManager` (`revokeInspector()`) fueron modificados y **requieren redeploy**. Como `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, el redeploy es en cascada: hay que volver a desplegar los cuatro contratos y ejecutar `EnergyToken.setVerifier(nuevoQrNode)`. Los balances de kWh, CCREDIT y los NFTs se conservan; **los roles y el registro de dispositivos no**: cada vecino debe registrarse de nuevo y cada productor recertificar su medidor. El procedimiento completo, incluida la ventana de bootstrap para nombrar el primer inspector, está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
+> **Sincronización de direcciones:** la tabla refleja las direcciones configuradas en `frontend/contracts.js`. Antes de usar un despliegue, comprobar que `GreenCertificate` referencia el `EnergyToken` configurado y que `CommunityCredit` referencia tanto al `GreenCertificate` como al `AccessManager` correctos. Los cambios recientes de constructores de `GreenCertificate` y `CommunityCredit` requieren desplegar instancias nuevas y actualizar sus direcciones. Además, `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, por lo que cualquier redeploy de sus dependencias debe actualizarse en cascada. El procedimiento de migración de roles y dispositivos está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
 
 > **EnergyMarket actualizado:** ahora requiere las direcciones de `EnergyToken` y `CommunityCredit` en su constructor, por lo que hay que desplegar una nueva instancia y actualizar su dirección en `frontend/contracts.js`. El precio de las ofertas está expresado en CCREDIT.
 
@@ -461,8 +458,6 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 | Misma tasa para todos los productores | Un inspector podría certificar varias wallets propias y multiplicar la generación | Fijar la capacidad por productor al momento de certificar |
 | `owner` de `EnergyToken`, `CommunityCredit` y `GreenCertificate` | Sigue siendo el deployer: puede cambiar el `verifier` o acuñar `CCREDIT`, lo que constituye un admin central de facto | `transferOwnership(dao)` una vez validada la gobernanza |
 | Tesoro de la DAO | `CommunityDAO` no implementa `receive()`, por lo que no puede custodiar ETH; las acciones se ejecutan con `value = 0` | Agregar `receive()` y una política de desembolsos |
-| `claimGreenCertificate` es pública | Cualquiera puede acuñar un certificado con el texto que quiera; el control de hitos vive en el frontend ("guardián off-chain") | Validar el hito on-chain contra la generación acumulada |
-| Hitos medidos sobre el **balance** de kWh | Vender o quemar tokens reduce el balance y, por lo tanto, el progreso mostrado hacia el próximo hito | Llevar un acumulado histórico de generación |
 | Parámetros de la DAO acelerados | `VOTING_DURATION` de 2 minutos y quórum de 2 son valores de demo | Parametrizar por gobernanza |
 | Ejecución apenas hay quórum | Una propuesta se ejecuta con el mínimo de votos aunque el resto del barrio no se haya expresado todavía | Subir el quórum o exigir un porcentaje del padrón |
 | Sin evidencia documental de la votación | El resultado solo queda en los eventos `Voted` / `ProposalExecuted`: no hay un resumen publicado de quién votó qué | Publicar un acta verificable al ejecutar la propuesta |

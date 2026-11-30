@@ -15,6 +15,10 @@ contract EnergyToken is ERC20, ERC20Burnable, Ownable {
     IVerifier public verifier;
     address public generator;
 
+    /// @notice kWh acuñados históricamente a cada productor. No baja al transferir ni quemar,
+    ///         por eso sirve como prueba de generación (GreenCertificate lo usa para los hitos).
+    mapping(address => uint256) public totalGenerated;
+
     event VerifierUpdated(address indexed oldVerifier, address indexed newVerifier);
     event GeneratorSet(address indexed generator);
     event EnergyMinted(address indexed producer, uint256 amount);
@@ -45,6 +49,7 @@ contract EnergyToken is ERC20, ERC20Burnable, Ownable {
         require(msg.sender == generator, "Only generator");
         require(amount > 0, "Amount is zero");
         require(verifier.isCertified(to), "Producer not certified");
+        totalGenerated[to] += amount;
         _mint(to, amount);
         emit EnergyMinted(to, amount);
     }
