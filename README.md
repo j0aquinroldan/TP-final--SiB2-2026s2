@@ -373,7 +373,7 @@ Direcciones vigentes, configuradas en [frontend/contracts.js](frontend/contracts
 | `QRVerificationNode` | `0x5e428f3195198Cb50D60A94e1798f4261c875370` |
 | `EnergyToken` | `0xF3CF6bDD059fE088bc131EEC2eE636c87296A25C` |
 | `SolarGeneration` | `0x41EcE5dD6dFb75Dd007db80F555a93387CE6be60` |
-| `EnergyMarket` | `0xc9F46FBA814F919e3E5cbe9502f57dc7926aeb49` |
+| `EnergyMarket` | `0x97aB27c53F7B0009B5cb44082bc845861d42912c` |
 | `GreenCertificate` | `0xfF29FF31bC6CF6a55f03c9E551EF55bae8d2cd22` |
 | `CommunityCredit` | `0x053Cf0D651e0C8a1758fF5feb04CdA55c73F6c2D` |
 | `SharedAssetNFT` | `0xCd5c0439DE72af602480622053fc3d02b32C1082` |
@@ -396,7 +396,7 @@ Existe una dependencia circular de configuración: el AccessManager recibe la di
 11. `SharedAssetNFT(communityDAO, accessManager)`.
 12. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC).
 
-> **Atención: las direcciones de la tabla anterior corresponden al despliegue previo a los últimos cambios.** `CommunityDAO` (lógica de quórum) y `CommunityAccessManager` (`revokeInspector()`) fueron modificados y **requieren redeploy**. Como `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, el redeploy es en cascada: hay que volver a desplegar los cuatro contratos y ejecutar `EnergyToken.setVerifier(nuevoQrNode)`. Los balances de kWh, CCREDIT y los NFTs se conservan; **los roles y el registro de dispositivos no**: cada vecino debe registrarse de nuevo y cada productor recertificar su medidor. El procedimiento completo, incluida la ventana de bootstrap para nombrar el primer inspector, está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
+> **Atención: salvo `EnergyMarket`, las direcciones de la tabla corresponden al despliegue previo a los últimos cambios.** `CommunityDAO` (lógica de quórum) y `CommunityAccessManager` (`revokeInspector()`) fueron modificados y **requieren redeploy**. Como `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, el redeploy es en cascada: hay que volver a desplegar los cuatro contratos y ejecutar `EnergyToken.setVerifier(nuevoQrNode)`. Los balances de kWh, CCREDIT y los NFTs se conservan; **los roles y el registro de dispositivos no**: cada vecino debe registrarse de nuevo y cada productor recertificar su medidor. El procedimiento completo, incluida la ventana de bootstrap para nombrar el primer inspector, está en [docs/CAMBIOS_DAO.md](docs/CAMBIOS_DAO.md#5-redeploy-y-migración).
 
 > **EnergyMarket actualizado:** ahora requiere las direcciones de `EnergyToken` y `CommunityCredit` en su constructor, por lo que hay que desplegar una nueva instancia y actualizar su dirección en `frontend/contracts.js`. El precio de las ofertas está expresado en CCREDIT.
 

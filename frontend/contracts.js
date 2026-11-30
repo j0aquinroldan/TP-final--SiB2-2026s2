@@ -217,6 +217,7 @@ export const SECTION_CONTRACTS = {
   energy: [
     "EnergyToken",
     "EnergyMarket",
+    "CommunityCredit",
     "SolarGenerator",
     "QRVerificationNode",
     "SharedAssetNFT",
