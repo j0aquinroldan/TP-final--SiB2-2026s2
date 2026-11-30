@@ -4,28 +4,37 @@ export const CONFIG = {
   reservationEventsFromBlock: 12204547, // Bloque de deploy de SharedAssetNFT en Sepolia; actualizar al redeployar.
 };
 
+// Dripping trazable (ver docs/CAMBIOS_DRIPPING_CERTIFICADOS.md): hay que redeployar y pegar acá
+// EnergyToken, SolarGenerator, EnergyMarket, GreenCertificate y CommunityCredit.
+// AccessManager, QRVerificationNode, CommunityDAO y SharedAssetNFT NO cambian.
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
-  EnergyToken:  "0xA1D37162A7F1da6237C49d16FcC22834647006d2",
-  EnergyMarket: "0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515",
+  EnergyToken:  "0xA1D37162A7F1da6237C49d16FcC22834647006d2", // TODO redeploy (setGenerator reemplazable)
+  EnergyMarket: "0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515", // TODO redeploy (token immutable)
   AccessManager: "0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
-  SolarGenerator: "0xEC656468624A9e17c9Aa75703905938a51074da5",
+  SolarGenerator: "0xEC656468624A9e17c9Aa75703905938a51074da5", // TODO redeploy (registro de generación)
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
-  GreenCertificate: "0x4cb495A317Bf30Bb3d5682966c0F6aedb6F9CB9c",
-  CommunityCredit: "0x770DfDD2B36033C954667933d37bbAe249e84dCb",
+  GreenCertificate: "0x4cb495A317Bf30Bb3d5682966c0F6aedb6F9CB9c", // TODO redeploy (hitos desde el generador)
+  CommunityCredit: "0x770DfDD2B36033C954667933d37bbAe249e84dCb", // TODO redeploy (setGreenCertificate)
   SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
 };
 
-// ABIs mínimos (solo lo que usa la dApp). Si cambiás una firma en Solidity, actualizala acá.
+// ABIs de los contratos: la superficie pública que la dApp consume, más las lecturas y funciones
+// que sirven para probar desde Remix, armar el calldata de una propuesta del DAO o depurar on-chain
+// (por eso hay entradas que ningún módulo llama hoy). Si se cambia una firma en Solidity, hay que actualizarla acá.
 export const ABI = {
   EnergyToken: [
     "function balanceOf(address) view returns (uint256)",
     "function allowance(address,address) view returns (uint256)",
     "function verifier() view returns (address)",
+    "function generator() view returns (address)",
     "function totalGenerated(address) view returns (uint256)",
     "function burn(uint256)",
     "function approve(address,uint256) returns (bool)",
+    // Para armar el calldata de una propuesta del DAO (cambiar el generador)
+    "function setGenerator(address generator_)",
+    "event GeneratorUpdated(address indexed oldGenerator, address indexed newGenerator)",
   ],
   EnergyMarket: [
     "function paymentToken() view returns (address)",
@@ -38,15 +47,21 @@ export const ABI = {
   // Lo cumplen MockVerifier y QRVerificationNode
   Verifier: ["function isCertified(address) view returns (bool)"],
   GreenCertificate: [
-    // Hitos y reclamo de certificados
+    // Hitos y reclamo de certificados (los hitos salen del dripping del SolarGenerator)
     "function KWH_PER_CERTIFICATE() view returns (uint256)",
+    "function solarGenerator() view returns (address)",
     "function energyToken() view returns (address)",
+    "function totalGenerated(address) view returns (uint256)",
     "function certificatesClaimed(address) view returns (uint256)",
     "function claimableCertificates(address) view returns (uint256)",
     "function kwhToNextCertificate(address) view returns (uint256)",
     "function claimGreenCertificate()",
-    "function certificates(uint256) view returns (string milestone, uint256 timestamp)",
-    "event CertificateMinted(address indexed producer,uint256 indexed tokenId,string milestone)",
+
+    // Trazabilidad de cada certificado
+    "function certificates(uint256) view returns (address producer, uint256 milestoneIndex, uint256 kwhMilestone, uint256 kwhInPeriod, uint256 periodStart, uint256 periodEnd, uint256 totalGeneratedAtMint, uint256 mintedAt, address generator)",
+    "function certificateTrace(uint256 tokenId) view returns (address producer, uint256 kwhMilestone, uint256 kwhInPeriod, uint256 periodStart, uint256 periodEnd, uint256 durationSeconds, address generator)",
+    "function milestoneLabel(uint256 tokenId) view returns (string)",
+    "event CertificateMinted(address indexed producer,uint256 indexed tokenId,uint256 indexed milestoneIndex,uint256 kwhMilestone,uint256 periodStart,uint256 periodEnd)",
 
     // Funciones heredadas de Ownable
     "function owner() view returns (address)",
@@ -152,7 +167,9 @@ export const ABI = {
     "function accessManager() view returns (address)",
     "function CCREDIT_PER_CERTIFICATE() view returns (uint256)",
     "function greenCertificate() view returns (address)",
+    "function setGreenCertificate(address greenCertificate_)",
     "function certificateRedeemed(uint256) view returns (bool)",
+    "function certificateRedeemedBy(address certificate, uint256 tokenId) view returns (bool)",
     "function redeemGreenCertificate(uint256 tokenId)",
     "function buyTokens() payable",
     "function sellTokens(uint256 amount)",
@@ -180,7 +197,8 @@ export const ABI = {
     "event ServiceCancelled(uint256 indexed serviceId, address indexed actor, bool refundedClient)",
     "event TokensPurchased(address indexed buyer, uint256 ethPaid, uint256 tokensReceived)",
     "event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived)",
-    "event CertificateRedeemed(address indexed holder,uint256 indexed tokenId,uint256 amount)"
+    "event CertificateRedeemed(address indexed holder,uint256 indexed tokenId,uint256 amount)",
+    "event GreenCertificateUpdated(address indexed oldCertificate, address indexed newCertificate)"
   ]
 };
 
@@ -206,11 +224,37 @@ export const ACCESS_MANAGER_ABI = [
     "function revokeProducer(address producerWallet) external onlyRole(INSPECTOR_ROLE)"
   ];
 
+// Mismo criterio que ABI: la dApp hoy resuelve el panel con generationSummary(), y el resto del
+// registro queda expuesto para auditar la generación desde el explorador o Remix.
 export const SOLAR_GENERATOR_ABI = [
     "function claimEnergy() external",
     "function pendingEnergy(address producer) external view returns (uint256)",
-      "function lastClaim(address) view returns (uint256)", // opcional, para saber si el reloj ya inició
+    "function lastClaim(address) view returns (uint256)", // 0 = el reloj todavía no inició
 
+    // Parámetros de la simulación
+    "function KWH_PER_SIM_HOUR() view returns (uint256)",
+    "function SECONDS_PER_SIM_HOUR() view returns (uint256)",
+    "function SECONDS_PER_KWH() view returns (uint256)",
+    "function MAX_ACCRUAL() view returns (uint256)",
+    "function KWH_PER_MILESTONE() view returns (uint256)",
+    "function energyToken() view returns (address)",
+    "function isCertified(address account) view returns (bool)",
+
+    // Registro de lo que se fue generando (trazabilidad)
+    "function clockStart(address) view returns (uint256)",
+    "function totalDripped(address) view returns (uint256)",
+    "function dripCount(address) view returns (uint256)",
+    "function lastDripAt(address) view returns (uint256)",
+    "function milestonesReached(address) view returns (uint256)",
+    "function milestoneReachedAt(address producer, uint256 index) view returns (uint256)",
+    "function milestoneHistory(address producer) view returns (uint256[])",
+    "function kwhToNextMilestone(address) view returns (uint256)",
+    "function generationSummary(address producer) view returns (uint256 clockStartedAt, uint256 claimedUntil, uint256 generated, uint256 drips, uint256 lastDrip, uint256 milestones, uint256 pending, uint256 kwhToNext)",
+
+    // Eventos
+    "event ClockStarted(address indexed producer, uint256 timestamp)",
+    "event EnergyDripped(address indexed producer, uint256 amount, uint256 periodStart, uint256 periodEnd, uint256 totalDripped)",
+    "event MilestoneReached(address indexed producer, uint256 indexed milestoneIndex, uint256 kwhAccumulated, uint256 reachedAt)",
 ]
 
 export function getExplorerBaseUrl(chainId = CONFIG.chainId) {
@@ -240,6 +284,7 @@ export const SECTION_CONTRACTS = {
   ],
   certificates: [
     "GreenCertificate",
+    "SolarGenerator",
     "EnergyToken",
     "CommunityCredit",
   ],

@@ -49,9 +49,14 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
     /// @notice CCREDIT (18 decimales) que se acuñan por cada GreenCertificate canjeado (fijo).
     uint256 public constant CCREDIT_PER_CERTIFICATE = 100 * 10 ** 18;
     /// @notice NFT de certificados verdes que habilita el canje.
-    IERC721 public immutable greenCertificate;
+    /// @dev Reemplazable por el owner (y por el DAO cuando tenga el ownership) para no tener que
+    ///      redeployar este contrato -perdiendo saldos y servicios- cada vez que cambia el
+    ///      GreenCertificate.
+    IERC721 public greenCertificate;
     /// @notice Un certificado se canjea una sola vez, sin importar quién lo tenga después.
-    mapping(uint256 => bool) public certificateRedeemed;
+    /// @dev Se indexa por contrato + tokenId: si cambia el GreenCertificate, los IDs del nuevo
+    ///      no chocan con los ya canjeados del anterior.
+    mapping(address => mapping(uint256 => bool)) public certificateRedeemedBy;
 
     uint256 public serviceCounter;
     mapping(uint256 => Service) public services;
@@ -65,6 +70,7 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
     event TokensPurchased(address indexed buyer, uint256 ethPaid, uint256 tokensReceived);
     event TokensSold(address indexed seller, uint256 tokensBurned, uint256 ethReceived);
     event CertificateRedeemed(address indexed holder, uint256 indexed tokenId, uint256 amount);
+    event GreenCertificateUpdated(address indexed oldCertificate, address indexed newCertificate);
 
     // Solo vecinos registrados como consumidores en el AccessManager
     modifier onlyConsumer() {
@@ -105,15 +111,31 @@ contract CommunityCredit is ERC20, Ownable, ReentrancyGuard {
     // --- Canje de Green Certificate por CCREDIT (gate: ser dueño del certificado) ---
     /// @notice Acuña CCREDIT_PER_CERTIFICATE al dueño actual del certificado. Cada certificado se canjea una vez.
     function redeemGreenCertificate(uint256 tokenId) external nonReentrant {
-        require(!certificateRedeemed[tokenId], "Error: Certificado ya canjeado");
+        address certificate = address(greenCertificate);
+        require(!certificateRedeemedBy[certificate][tokenId], "Error: Certificado ya canjeado");
         // ownerOf revierte si el token no existe
         require(greenCertificate.ownerOf(tokenId) == msg.sender, "Error: No sos el dueno del certificado");
         require(totalSupply() + CCREDIT_PER_CERTIFICATE <= maxSupply, "Error: Se supera el tope de supply");
 
-        certificateRedeemed[tokenId] = true; // efecto antes de la accion
+        certificateRedeemedBy[certificate][tokenId] = true; // efecto antes de la accion
         _mint(msg.sender, CCREDIT_PER_CERTIFICATE);
 
         emit CertificateRedeemed(msg.sender, tokenId, CCREDIT_PER_CERTIFICATE);
+    }
+
+    /// @notice ¿Ya se canjeó ese certificado del GreenCertificate vigente?
+    function certificateRedeemed(uint256 tokenId) external view returns (bool) {
+        return certificateRedeemedBy[address(greenCertificate)][tokenId];
+    }
+
+    /// @notice Apunta el canje a otro contrato de certificados (owner, y el DAO cuando tenga el ownership).
+    /// @dev Los certificados ya canjeados del contrato anterior siguen marcados: si se vuelve a él,
+    ///      no se pueden canjear dos veces.
+    function setGreenCertificate(address greenCertificate_) external onlyOwner {
+        require(greenCertificate_ != address(0), "Error: GreenCertificate invalido");
+        require(greenCertificate_ != address(greenCertificate), "Error: GreenCertificate sin cambios");
+        emit GreenCertificateUpdated(address(greenCertificate), greenCertificate_);
+        greenCertificate = IERC721(greenCertificate_);
     }
 
     // --- Compra de CCREDIT con ETH (solo consumers) ---

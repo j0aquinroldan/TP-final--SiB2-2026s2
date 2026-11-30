@@ -63,11 +63,28 @@ export async function render(root) {
     indicator.style.display = "inline-block";
   }
 
+  // Registro de dripping del productor: lo que se fue generando y los hitos ya alcanzados.
   let started = false;
   let pending = 0n;
+  let dripped = 0n;
+  let drips = 0n;
+  let milestones = 0n;
+  let kwhToNext = 0n;
+  let lastDrip = 0n;
+  let kwhPerMilestone = 0n;
   if (certified) {
-    started = (await generator.lastClaim(me)) > 0n;
-    if (started) pending = await generator.pendingEnergy(me);
+    const [summary, milestoneStep] = await Promise.all([
+      generator.generationSummary(me),
+      generator.KWH_PER_MILESTONE(),
+    ]);
+    started = summary.clockStartedAt > 0n;
+    pending = summary.pending;
+    dripped = summary.generated;
+    drips = summary.drips;
+    milestones = summary.milestones;
+    kwhToNext = summary.kwhToNext;
+    lastDrip = summary.lastDrip;
+    kwhPerMilestone = milestoneStep;
   }
 
   const all = await Promise.all([...Array(Number(count)).keys()].map((id) => market.listings(id)));
@@ -97,6 +114,15 @@ export async function render(root) {
     ${certified ? `<section>
       <h2>Generación on-chain</h2>
       <p>${started ? `Energía acumulada pendiente: <b>${pending.toString()}</b> kWh.` : "El reloj de generación todavía no empezó."}</p>
+      ${started ? `<div class="dashboard-grid">
+        <div class="metric"><span>Generado (dripping)</span><strong>${dripped.toString()} kWh</strong></div>
+        <div class="metric"><span>Tramos reclamados</span><strong>${drips.toString()}</strong></div>
+        <div class="metric"><span>Hitos de ${kwhPerMilestone.toString()} kWh</span><strong>${milestones.toString()}</strong></div>
+        <div class="metric"><span>Para el próximo hito</span><strong>${kwhToNext.toString()} kWh</strong></div>
+      </div>
+      <p class="legend">Cada reclamo registra on-chain la ventana generada (desde / hasta). Al completar un hito se habilita un GreenCertificate, que se reclama con botón desde la sección Certificados.${
+        lastDrip > 0n ? ` Último tramo: ${new Date(Number(lastDrip) * 1000).toLocaleString()}.` : ""
+      }</p>` : ""}
       <button id="claim" ${started && pending === 0n ? "disabled" : ""}>${started ? "Reclamar energía" : "Iniciar generación"}</button>
     </section>
     <section>

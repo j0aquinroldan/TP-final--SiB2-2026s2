@@ -1,5 +1,7 @@
 # Generación de energía simulada: cambios, deuda técnica y pendientes
 
+> **Continuación:** el generador sumó después el registro de lo que se fue generando (ventanas de cada tramo e hitos fechados) y pasó a ser la fuente de los `GreenCertificate`. Ver [CAMBIOS_DRIPPING_CERTIFICADOS.md](CAMBIOS_DRIPPING_CERTIFICADOS.md).
+
 ## 1. Objetivo
 
 Hasta ahora cualquier productor certificado podía acuñar `EnergyToken` con el monto que quisiera (`mint(uint256 amount)`). Como el proyecto es una demo sin paneles reales, se bloqueó esa capacidad y se agregó un **generador simulado** que decide cuánta energía le corresponde a cada productor según el tiempo transcurrido.
@@ -16,7 +18,7 @@ Hasta ahora cualquier productor certificado podía acuñar `EnergyToken` con el 
 ### `EnergyToken` (modificado)
 - **Se elimina** `mint(uint256 amount)`.
 - **Nuevo** `mint(address to, uint256 amount)`: solo lo puede llamar el `generator`, y exige que `to` esté certificado (`verifier.isCertified`).
-- **Nuevo** `setGenerator(address)`: solo `owner`, **una única vez**.
+- **Nuevo** `setGenerator(address)`: solo `owner`. (Actualización: desde [CAMBIOS_DRIPPING_CERTIFICADOS.md](CAMBIOS_DRIPPING_CERTIFICADOS.md) dejó de ser de un solo uso y el generador es reemplazable.)
 - Nuevas variables/eventos: `generator`, `GeneratorSet`. Se mantienen `EnergyMinted`, `VerifierUpdated` y `setVerifier`.
 - 0 decimales (1 token = 1 kWh) sin cambios.
 
@@ -48,7 +50,7 @@ El mercado ahora recibe CCREDIT como medio de pago: su constructor requiere `Ene
 4. `EnergyToken(qrNode)`
 5. `SolarGenerationMock(token)`
 6. `token.setGenerator(generator)`
-7. `GreenCertificate(initialOwner, token)`
+7. `GreenCertificate(initialOwner, token)` — desactualizado: hoy recibe el **generador**, ver [CAMBIOS_DRIPPING_CERTIFICADOS.md](CAMBIOS_DRIPPING_CERTIFICADOS.md#3-orden-de-deploy)
 8. `CommunityCredit(initialSupply, maxSupply, accessManager, greenCertificate)`
 9. `EnergyMarket(token, communityCredit)`
 
