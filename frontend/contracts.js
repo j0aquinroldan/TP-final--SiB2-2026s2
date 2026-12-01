@@ -3,7 +3,6 @@ export const CONFIG = {
   chainId: 11155111, // 11155111 = Sepolia
 };
 
-// SharedAssetNFT se redeploya por el historial de reservas (docs/CAMBIOS_HISTORIAL_RESERVAS.md).
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
   EnergyToken:  "0xC2614864B7D921CBefD07920a9Fcda25f84119Ca",
@@ -14,7 +13,7 @@ export const ADDRESSES = {
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
   GreenCertificate: "0x667FD8fb0d4B4a59D051bC38EE26913E3211353B",
   CommunityCredit: "0xF96dBE20f9523f88AC4A0556136E9F40871b3727",
-  SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
+  SharedAssetNFT: "0xA9A79035aa9C42ed39afC37FA9f31Dbb61Ad3698",
 };
 
 // ABIs de los contratos: la superficie pública que la dApp consume, más las lecturas y funciones

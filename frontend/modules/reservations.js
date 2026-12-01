@@ -32,6 +32,15 @@ const STATUS_LABELS = {
     cancelled: "Cancelada",
 };
 
+const STATUS_CLASS_BY_LABEL = Object.fromEntries(Object.entries(STATUS_LABELS).map(([k, v]) => [v, k]));
+
+function statusBadge(label) {
+    const badge = document.createElement("span");
+    badge.className = `status-badge status-${STATUS_CLASS_BY_LABEL[label] || "reserved"}`;
+    badge.textContent = label;
+    return badge;
+}
+
 function formatReservationHistoryError() {
     return "No se pudo consultar el historial de reservas en la red. Revisá la conexión e intentá nuevamente.";
 }
@@ -440,8 +449,9 @@ async function renderMyReservations(container, timestamp, assets, myRecords) {
                     card.dataset.reservationKey = reservation.key;
                     const title = document.createElement("h4");
                     title.textContent = reservation.title;
+                    card.classList.add("reservation-card");
                     const stateLine = document.createElement("p");
-                    stateLine.textContent = `Estado: ${reservation.status}`;
+                    stateLine.appendChild(statusBadge(reservation.status));
                     const timeLine = document.createElement("p");
                     timeLine.className = "legend";
                     timeLine.textContent = reservation.timeLabel;
@@ -604,7 +614,8 @@ function renderReservationHistory() {
         ];
         for (const text of cells) {
             const cell = document.createElement("td");
-            cell.textContent = text;
+            if (text === STATUS_LABELS[status]) cell.appendChild(statusBadge(text));
+            else cell.textContent = text;
             row.appendChild(cell);
         }
         const actionCell = document.createElement("td");

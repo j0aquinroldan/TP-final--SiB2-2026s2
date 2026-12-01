@@ -115,6 +115,25 @@
     .site-footer p { margin: 0; }
     .site-footer a { color: #1769aa; font-weight: 600; text-decoration: none; }
     .site-footer a:hover { color: #125487; text-decoration: underline; }  
+    #reservations-container .asset-card, .reservation-card { display: flex; flex-direction: column; gap: .35rem; background: #fff; border: 1px solid #dfe6f0; border-radius: 12px; padding: 1rem 1.1rem; box-shadow: 0 2px 8px #1720330d; transition: box-shadow .15s, transform .15s; }
+    #reservations-container .asset-card:hover, .reservation-card:hover { box-shadow: 0 8px 20px #17203318; transform: translateY(-2px); }
+    #reservations-container .asset-card h3, .reservation-card h4 { margin: 0; font-size: 1.1rem; color: #0f3d62; }
+    #reservations-container .asset-card > p, .reservation-card > p { margin: 0; }
+    #reservations-container .asset-card button.secondary { align-self: flex-start; background: #e8f1f8; color: #1769aa; font-size: .82rem; padding: .4rem .7rem; }
+    #reservations-container .asset-card button.secondary:hover { background: #d3e5f3; }
+    #reservations-container .asset-card .reserve-slot-button { width: 100%; margin-top: .2rem; }
+    #reservations-container .asset-card input[type="datetime-local"] { width: 100%; box-sizing: border-box; margin: 0; }
+    #reservations-container .asset-card label { font-size: .85rem; font-weight: 600; color: #334155; }
+    .slot-availability { min-height: 1.2rem; }
+    .reservation-card button { align-self: flex-start; margin-top: .3rem; }
+    .status-badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+    .status-reserved { background: #e8f1f8; color: #1769aa; }
+    .status-inprogress { background: #fff4db; color: #a15c00; }
+    .status-finished { background: #eceff3; color: #475569; }
+    .status-completed { background: #e3f6ec; color: #17643a; }
+    .status-cancelled { background: #fde8e6; color: #b42318; }
+    #reservation-history-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; background: #f7fafc; }
+    #reservation-history-table tbody tr:hover { background: #f7fafc; }
   </style>
 </head>
 <body>
@@ -305,10 +324,10 @@
         <p class="legend">Este QR solo identifica el activo; no reemplaza la reserva ni requiere otro contrato.</p>
       </div>
       <div id="reservations-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));"></div>
-      <h3>Mis reservas</h3>
+      <h3 style="margin-top: 2rem;">Mis reservas</h3>
       <p id="active-reservations-summary" class="legend"></p>
       <div id="my-reservations-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));"></div>
-
+      <hr style="border: 0; border-top: 1px solid #dfe6f0; margin: 2.5rem 0 1.5rem;">
       <div class="history-filter-bar">
         <div>
           <h3 style="margin-bottom: .2rem;">Historial de Reservas</h3>
