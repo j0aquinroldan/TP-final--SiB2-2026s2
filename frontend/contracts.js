@@ -9,14 +9,14 @@ export const CONFIG = {
 // AccessManager, QRVerificationNode, CommunityDAO y SharedAssetNFT NO cambian.
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
-  EnergyToken:  "0xA1D37162A7F1da6237C49d16FcC22834647006d2", // TODO redeploy (setGenerator reemplazable)
-  EnergyMarket: "0x779f8AAAFC5aeB613265bCe7Cd78dfC93ed48515", // TODO redeploy (token immutable + trazabilidad de operaciones)
+  EnergyToken:  "0xC2614864B7D921CBefD07920a9Fcda25f84119Ca",
+  EnergyMarket: "0x02Da0e7bA033E5E6Ba427789D6980f3b93bfBd0d",
   AccessManager: "0x9695B4A2AE66B5453d8280DCf3FFfd1175F5D035",
   QRVerificationNode: "0x5e428f3195198Cb50D60A94e1798f4261c875370",
-  SolarGenerator: "0xEC656468624A9e17c9Aa75703905938a51074da5", // TODO redeploy (registro de generación)
+  SolarGenerator: "0xE756600d72860263f253f80E9af777E4C1a46d95",
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
-  GreenCertificate: "0x4cb495A317Bf30Bb3d5682966c0F6aedb6F9CB9c", // TODO redeploy (hitos desde el generador)
-  CommunityCredit: "0x770DfDD2B36033C954667933d37bbAe249e84dCb", // TODO redeploy (setGreenCertificate)
+  GreenCertificate: "0x667FD8fb0d4B4a59D051bC38EE26913E3211353B",
+  CommunityCredit: "0xF96dBE20f9523f88AC4A0556136E9F40871b3727",
   SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
 };
 

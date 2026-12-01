@@ -166,16 +166,16 @@ contract SolarGenerationMock {
             uint256 kwhToNext
         )
     {
-        return (
-            clockStart[producer],
-            lastClaim[producer],
-            totalDripped[producer],
-            dripCount[producer],
-            lastDripAt[producer],
-            milestonesReached(producer),
-            pendingEnergy(producer),
-            kwhToNextMilestone(producer)
-        );
+        // Se asigna valor por valor (en vez de devolver la tupla completa) para no apilar
+        // los 8 resultados a la vez: con el codegen clásico eso da "Stack too deep".
+        clockStartedAt = clockStart[producer];
+        claimedUntil = lastClaim[producer];
+        generated = totalDripped[producer];
+        drips = dripCount[producer];
+        lastDrip = lastDripAt[producer];
+        milestones = milestonesReached(producer);
+        pending = pendingEnergy(producer);
+        kwhToNext = kwhToNextMilestone(producer);
     }
 
     /// @dev Registra los hitos que cruza este drip. Como la tasa es constante, el instante en

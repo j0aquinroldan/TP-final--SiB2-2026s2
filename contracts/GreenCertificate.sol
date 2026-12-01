@@ -63,9 +63,9 @@ contract GreenCertificate is ERC721Enumerable, Ownable {
         uint256 periodEnd
     );
 
-    constructor(address initialOwner, address solarGenerator_)
+    constructor(address solarGenerator_)
         ERC721("GreenCertificate", "GCRT")
-        Ownable(initialOwner)
+        Ownable(msg.sender)
     {
         require(solarGenerator_ != address(0), "SolarGenerator is zero address");
         solarGenerator = ISolarGenerator(solarGenerator_);
