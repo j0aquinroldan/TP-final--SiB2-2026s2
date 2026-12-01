@@ -121,18 +121,37 @@ El sistema implementa cuatro contratos de activos bajo estándares de OpenZeppel
 La energía no se acuña libremente: el flujo es **"reclamar energía generada"**, no "mintear".
 
 * `EnergyToken.mint(to, amount)` solo acepta llamadas del contrato fijado con `setGenerator()` y exige que el destinatario esté certificado según el `verifier` vigente. El generador es reemplazable por el `owner` (y por la DAO cuando tome el ownership), igual que el `verifier`: emite `GeneratorUpdated(anterior, nuevo)` tanto en el alta (con `anterior = 0x0`) como en cada reemplazo, de modo que la cadena de eventos deja ver qué contrato acuñó en cada tramo.
+* **Dripping:** la energía no se acuña de golpe, se **"gotea"** con el paso del tiempo. El productor inicia su reloj, el generador acumula kWh a tasa constante y el productor los reclama en tramos (*drips*). Cada tramo queda registrado on-chain y la suma de todos (`totalDripped`) es la base de los hitos y de los `GreenCertificate`. Flujo completo:
+  1. El inspector certifica el medidor del productor.
+  2. El productor llama a `claimEnergy()` por primera vez: **inicia el reloj** y no recibe nada.
+  3. Pasa el tiempo y la energía se acumula (`pendingEnergy()` muestra cuánta hay).
+  4. El productor llama a `claimEnergy()` de nuevo: se acuñan los kWh enteros acumulados (un *drip*) y se registra su ventana *desde / hasta*.
+  5. Al acumular cada 100 kWh se registra un hito, que habilita reclamar un `GreenCertificate`.
 * `SolarGenerationMock` (en `contracts/mocks/`) es ese generador. Parámetros de la simulación:
 
 | Parámetro | Valor |
 | :--- | :--- |
 | Generación | 5 kWh por hora simulada, igual para todos los productores |
 | Aceleración | 1 hora simulada = 60 s reales (1 kWh cada 12 s) |
-| Tope de acumulación | 24 h simuladas (1440 s ≈ 120 kWh por reclamo) |
+| Tope de acumulación | 24 h simuladas (1440 s = 24 min reales ≈ 120 kWh por reclamo) |
+| Hito | Cada 100 kWh acumulados (`KWH_PER_MILESTONE`) |
 | Curva día/noche | No: generación constante |
 
 * El **primer** `claimEnergy()` solo inicia el reloj del productor (`ClockStarted`) y no acuña nada. Los reclamos siguientes acuñan los kWh enteros acumulados y conservan el resto de tiempo que no alcanzó para un kWh completo.
+* ⚠️ **El tope descarta energía:** si el productor tarda más de 24 h simuladas (24 min reales) en reclamar, solo se acuñan las últimas 24 h y el tiempo anterior **se pierde**. Conviene reclamar seguido, sobre todo en la demo.
 * `pendingEnergy(address)` permite al dashboard mostrar los kWh disponibles antes de firmar.
-* **Registro de lo generado (trazabilidad):** cada reclamo emite `EnergyDripped(producer, amount, periodStart, periodEnd, totalDripped)` y guarda on-chain el acumulado (`totalDripped`), la cantidad de tramos (`dripCount`), el fin de la última ventana (`lastDripAt`) y el inicio del reloj (`clockStart`). Al cruzar cada múltiplo de `KWH_PER_MILESTONE` (100 kWh) el generador registra el hito con `MilestoneReached`, fechado en el **instante real de generación** (reconstruido con la tasa constante de la simulación), no en el momento del reclamo. `generationSummary(address)` devuelve todo junto para el dashboard. Detalle completo en [docs/CAMBIOS_DRIPPING_CERTIFICADOS.md](docs/CAMBIOS_DRIPPING_CERTIFICADOS.md).
+* **Registro de lo generado (trazabilidad):** cada drip guarda estado on-chain y emite eventos.
+
+| Dato | Qué guarda |
+| :--- | :--- |
+| `EnergyDripped(producer, amount, periodStart, periodEnd, totalDripped)` | Evento por cada reclamo, con la ventana de tiempo liquidada |
+| `totalDripped` | kWh acumulados históricamente (base de los hitos) |
+| `dripCount` | Cantidad de tramos reclamados |
+| `lastDripAt` | Fin de la ventana del último tramo |
+| `clockStart` | Instante en que arrancó el reloj del productor |
+| `MilestoneReached` | Evento al cruzar cada múltiplo de 100 kWh |
+
+  Los hitos se fechan en el **instante real de generación** (reconstruido con la tasa constante de la simulación), no en el momento del reclamo. `generationSummary(address)` devuelve todo junto para el dashboard. Detalle completo en [docs/CAMBIOS_DRIPPING_CERTIFICADOS.md](docs/CAMBIOS_DRIPPING_CERTIFICADOS.md).
 * El consumo se modela quemando tokens (`ERC20Burnable`) desde el panel de energía.
 
 ### 5.2. Mercado P2P de energía (`EnergyMarket`)
@@ -323,7 +342,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │            │ verifier                            createAsset()  │ onlyDAO    │
 │   ┌────────┴─────────┐   mint()   ┌────────────────────┐   ┌────┴─────────┐  │
 │   │   EnergyToken    │ ◄───────── │ SolarGenerationMock│   │SharedAssetNFT│  │
-│   │  ERC-20 (0 dec)  │            │ drip + hitos       │   │   ERC-1155   │  │
+│   │  ERC-20 (0 dec)  │            │ dripping + hitos   │   │   ERC-1155   │  │
 │   └────────┬─────────┘            └─────────┬──────────┘   └──────────────┘  │
 │            │ escrow kWh ↔ CCREDIT           │ hitos + ventana generada       │
 │   ┌────────┴─────────┐   ┌──────────────────┴─────┐   ┌────────────────────┐ │
