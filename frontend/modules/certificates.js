@@ -77,7 +77,7 @@ export async function initCertificatesModule(state) {
         let html = `
             <div style="margin-bottom: 16px; padding: 12px; background: #fff; border-radius: 6px; border: 1px solid #c8e6c9;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <strong>Progreso hacia el próximo hito de generación:</strong>
+                    <strong>Progreso hacia el próximo certificado:</strong>
                     <span>${kwhToNext === 0n ? "Hito alcanzado" : `Faltan ${kwhToNext} kWh`} (${progressPercent}%)</span>
                 </div>
                 <div style="width: 100%; background: #e0e0e0; height: 10px; border-radius: 5px; overflow: hidden;">
@@ -169,7 +169,7 @@ export async function initCertificatesModule(state) {
             }</ul>`;
         } else {
             galleryContainer.innerHTML = html;
-            benefitsContainer.innerHTML = `<p style="color: #777;">Todavía no tienes GreenCertificates para canjear por CCREDIT.</p>`;
+            benefitsContainer.innerHTML = `<p style="color: #777;">Todavía no tenés GreenCertificates para canjear por CCREDIT.</p>`;
         }
 
         const claimEnergyButton = document.getElementById("claim-pending-energy");
