@@ -4,9 +4,6 @@ export const CONFIG = {
   reservationEventsFromBlock: 12204547, // Bloque de deploy de SharedAssetNFT en Sepolia; actualizar al redeployar.
 };
 
-// Dripping trazable (ver docs/CAMBIOS_DRIPPING_CERTIFICADOS.md): hay que redeployar y pegar acá
-// EnergyToken, SolarGenerator, EnergyMarket, GreenCertificate y CommunityCredit.
-// AccessManager, QRVerificationNode, CommunityDAO y SharedAssetNFT NO cambian.
 export const ADDRESSES = {
   Mockverifier: "0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E",// hay que sacarlo
   EnergyToken:  "0xC2614864B7D921CBefD07920a9Fcda25f84119Ca",
