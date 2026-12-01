@@ -408,12 +408,14 @@ export async function render(root) {
   }));
   historyMovements = buildMovements(trades, listingById, me);
 
-  const rows = listings.map((listing) => `<tr>
+  const rows = listings.map((listing) => {
+    const isMine = listing.seller.toLowerCase() === me.toLowerCase();
+    return `<tr${isMine ? ' class="my-listing" style="background:rgba(25,169,116,.12)"' : ""}>
     <td>#${listing.id}</td>
-    <td>${short(listing.seller)}</td>
+    <td title="${escapeHtml(listing.seller)}">${short(listing.seller)}${isMine ? ' <strong style="color:#19a974">(Vos)</strong>' : ""}</td>
     <td>${listing.amount}</td>
     <td>${ethers.formatEther(listing.pricePerKwh)} CCREDIT</td>
-    <td>${listing.seller.toLowerCase() === me.toLowerCase()
+    <td>${isMine
       ? `<button data-cancel="${listing.id}">Cancelar</button>`
       : `<div class="buy-controls">
            <input type="number" min="1" max="${listing.amount}" step="1" value="${listing.amount}"
@@ -421,7 +423,8 @@ export async function render(root) {
            <button data-buy="${listing.id}">Comprar</button>
            <small class="buy-hint" id="buy-hint-${listing.id}" role="status">Máximo ${listing.amount} kWh.</small>
          </div>`}</td>
-  </tr>`).join("");
+  </tr>`;
+  }).join("");
 
   root.innerHTML = `
     <section>
