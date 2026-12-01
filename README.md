@@ -1,6 +1,6 @@
 # TP Final Blockchain: Plataforma Descentralizada de Servicios y Energía Comunitaria
 
-> **Estado actual:** DApp funcional desplegada en **Sepolia Testnet**. Los ocho contratos del ecosistema están escritos y desplegados, y el frontend cubre los seis módulos (Energía, Propuestas y Votación, Certificados, Comprar CCREDIT, Servicios Barriales y Espacios y Herramientas Comunes) más el panel de Inspector, que solo se muestra a las wallets con `INSPECTOR_ROLE`. Las secciones 10 a 14 detallan direcciones, despliegue, alcance real y deuda técnica.
+> **Estado actual:** DApp funcional desplegada en **Sepolia Testnet**. Los nueve contratos del ecosistema están escritos y desplegados, y el frontend cubre los seis módulos (Energía, Propuestas y Votación, Certificados, Comprar CCREDIT, Servicios Barriales y Espacios y Herramientas Comunes) más el panel de Inspector, que solo se muestra a las wallets con `INSPECTOR_ROLE`.
 
 ## 1. Visión General del Proyecto
 
@@ -13,7 +13,7 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 * **Generación Solar Simulada On-Chain:** Un contrato generador (`SolarGenerationMock`) acuña los $kWh$ en función del tiempo transcurrido, con tiempo acelerado para la demo. Ningún vecino puede acuñar energía a voluntad.
 * **Mercado P2P de Excedentes:** Venta de $kWh$ entre vecinos a cambio de CCREDIT, con los tokens retenidos en custodia por el contrato `EnergyMarket`.
 * **Banco de Tiempo y Servicios Barriales:** Intercambio P2P de habilidades, reparaciones y tareas de mantenimiento del barrio mediante créditos utilitarios, con **custodia (escrow) y doble confirmación**.
-* **Biblioteca de Recursos Compartidos (`SharedAssetNFT`):** Registro y **reserva por turnos (slots)** de herramientas, baterías comunitarias y espacios comunes (ERC-1155).
+* **Biblioteca de Recursos Compartidos (`SharedAssetNFT`):** Registro y **reserva por turnos (slots)** de herramientas y espacios comunes (ERC-1155).
 * **Gobernanza Democrática y Equitativa (DAO):** Toma de decisiones basada en el principio **1 Miembro = 1 Voto** para evitar que los dueños de más paneles solares dominen las asambleas.
 * **Módulo de Certificación Física por Código QR:** Etapa de verificación móvil para auditar hardware (medidores e inversores) en campo e identificar activos compartidos.
 * **Sin Administrador Central:** El alta de inspectores, el alta de activos compartidos y cualquier otra acción privilegiada se ejecutan mediante propuestas aprobadas por el contrato `CommunityDAO`, que puede disparar llamadas arbitrarias aprobadas por la comunidad.
@@ -23,21 +23,21 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 ## 2. Los Tres Pilares de la Plataforma
 
 ```
-                                 ┌──────────────────────────────────────────────┐
-                                 │   DApp Comunitaria Barrial (Web3 + Mobile)   │
-                                 └──────────────────────┬───────────────────────┘
-                                                        │
-         ┌──────────────────────────────────────────────┼──────────────────────────────────────────────┐
-         ▼                                              ▼                                              ▼
-┌──────────────────────────────────┐        ┌──────────────────────────────────┐        ┌──────────────────────────────────┐
-│  1. Micro-red de Energía Clean   │        │     2. Banco de Tiempo P2P       │        │  3. Recursos y Herramientas      │
-├──────────────────────────────────┤        ├──────────────────────────────────┤        ├──────────────────────────────────┤
-│ • Generación Solar (kWh) simulada│        │ • Créditos de tiempo social      │        │ • Biblioteca de Herramientas     │
-│ • Mercado P2P de Excedentes      │        │ • Custodia (escrow) de pagos     │        │ • Reserva de Espacios por slots  │
-│ • Trazabilidad Inmutable On-Chain│        │ • Reparaciones y Mantenimiento   │        │ • Alta de activos vía DAO        │
-└──────────────────────────────────┘        └──────────────────────────────────┘        └──────────────────────────────────┘
-   EnergyToken · SolarGeneration-              CommunityCredit (ERC-20 +                   SharedAssetNFT (ERC-1155)
-   Mock · EnergyMarket · GreenCert.            servicios + compra/venta ETH)               + CommunityDAO
+                                   +------------------------------------------+
+                                   | DApp Comunitaria Barrial (Web3 + Mobile) |
+                                   +------------------------------------------+
+                                                         |
+                  +--------------------------------------+--------------------------------------+
+                  v                                      v                                      v
++-----------------------------------+  +-----------------------------------+  +-----------------------------------+
+| 1. Micro-red de Energía Clean     |  | 2. Banco de Tiempo P2P            |  | 3. Recursos y Herramientas        |
++-----------------------------------+  +-----------------------------------+  +-----------------------------------+
+| * Generación Solar (kWh) simulada |  | * Créditos de tiempo social       |  | * Biblioteca de Herramientas      |
+| * Mercado P2P de Excedentes       |  | * Custodia (escrow) de pagos      |  | * Reserva de Espacios por slots   |
+| * Trazabilidad Inmutable On-Chain |  | * Reparaciones y Mantenimiento    |  | * Alta de activos vía DAO         |
++-----------------------------------+  +-----------------------------------+  +-----------------------------------+
+EnergyToken, SolarGeneration-          CommunityCredit (ERC-20 +              SharedAssetNFT (ERC-1155)
+Mock, EnergyMarket, GreenCert.         servicios + compra/venta ETH)          + CommunityDAO
 ```
 
 ---
@@ -47,10 +47,10 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 El registro en el sistema se realiza de forma auto-soberana utilizando billeteras criptográficas y verificación de roles en contratos inteligentes.
 
 ```
-┌────────────────────────┐      ┌─────────────────────────┐      ┌─────────────────────────┐
-│ 1. Conexión de Wallet  │ ───► │ 2. registerAsConsumer() │ ───► │ 3. Rol on-chain activo  │
-│    (MetaMask / Web3)   │      │    (Identidad Única)    │      │    (Consumidor / Pro)   │
-└────────────────────────┘      └─────────────────────────┘      └─────────────────────────┘
++--------------------------+      +--------------------------+      +--------------------------+
+| 1. Conexión de Wallet    | ---> | 2. registerAsConsumer()  | ---> | 3. Rol on-chain activo   |
+|    (MetaMask / Web3)     |      |    (Identidad Única)     |      |    (Consumidor / Pro)    |
++--------------------------+      +--------------------------+      +--------------------------+
 ```
 
 ### 3.1. Flujo de Registro Paso a Paso
@@ -88,7 +88,7 @@ El acceso a las vistas de la DApp y la ejecución de métodos en los contratos i
 
 3. **Inspector Técnico (`INSPECTOR_ROLE`):**
    * **Perfil:** Operador o técnico autorizado por la DAO para auditar hardware físico.
-   * **Acciones:** Visita físicamente los hogares, escanea los códigos QR adheridos a los medidores y firma `certifyDevice()` para habilitar al prosumidor. El contrato también le permite revocar el rol con `revokeProducer()`, aunque esa acción todavía no está expuesta en el panel de Inspector de la DApp.
+   * **Acciones:** Visita físicamente los hogares, escanea los códigos QR adheridos a los medidores y firma `certifyDevice()` para habilitar al prosumidor.
 
 4. **Smart Contract DAO (Gobernanza Automatizada - Sin Admin Central):**
    * **Perfil:** El propio protocolo actuando como entidad ejecutora autónoma.
@@ -100,7 +100,7 @@ El acceso a las vistas de la DApp y la ejecución de métodos en los contratos i
 | :--- | :--- | :--- |
 | **Consumidor** | Auto-registro público (`registerAsConsumer()`) | Comprar energía P2P, quemar kWh, publicar/contratar servicios, reservar activos, crear propuestas y emitir **1 Voto** |
 | **Productor** | `certifyDevice()` firmado por un Inspector | Todo lo anterior + `claimEnergy()` en el generador y publicar ofertas de venta en `EnergyMarket` |
-| **Inspector** | `assignInspector()` ejecutado por la DAO; baja por `revokeInspector()` o renuncia propia | Certificar productores en campo mediante QR (`certifyDevice`) y revocarlos con `revokeProducer()` (sin UI, solo on-chain) |
+| **Inspector** | `assignInspector()` ejecutado por la DAO; baja por `revokeInspector()` | Certificar productores en campo mediante QR (`certifyDevice`) |
 | **CommunityDAO** | Implementación del protocolo | Asignar y revocar inspectores, fijar el verificador QR, crear activos compartidos y ejecutar cualquier acción aprobada por votación |
 
 ---
@@ -112,7 +112,7 @@ El sistema implementa cuatro contratos de activos bajo estándares de OpenZeppel
 | Token / Activo | Estándar | Función en la Comunidad |
 | :--- | :--- | :--- |
 | **`EnergyToken` ($kWh$)** | ERC-20 (0 decimales) | Representa kilovatios-hora inyectados a la red. **Solo el contrato generador puede acuñarlo**, y únicamente a favor de productores certificados. Se quema (*burn*) al consumirse. |
-| **`CommunityCredit` ($CCREDIT$)** | ERC-20 | Moneda utilitaria del Banco de Tiempo. El mismo contrato implementa la publicación, contratación y custodia de los servicios barriales. |
+| **`CommunityCredit` ($CCREDIT$)** | ERC-20 | Moneda utilitaria del Market de energía y Banco de Tiempo. El mismo contrato implementa la publicación, contratación y custodia de los servicios barriales. |
 | **`GreenCertificate`** | ERC-721 (NFT) | Certificado **soulbound** que acredita hitos de generación limpia, con la traza de generación almacenada on-chain: kWh del tramo, ventana *desde / hasta*, acumulado al emitir y generador de origen. |
 | **`SharedAssetNFT`** | ERC-1155 | Registra los recursos físicos comunitarios y administra sus reservas por turnos. |
 
@@ -121,18 +121,37 @@ El sistema implementa cuatro contratos de activos bajo estándares de OpenZeppel
 La energía no se acuña libremente: el flujo es **"reclamar energía generada"**, no "mintear".
 
 * `EnergyToken.mint(to, amount)` solo acepta llamadas del contrato fijado con `setGenerator()` y exige que el destinatario esté certificado según el `verifier` vigente. El generador es reemplazable por el `owner` (y por la DAO cuando tome el ownership), igual que el `verifier`: emite `GeneratorUpdated(anterior, nuevo)` tanto en el alta (con `anterior = 0x0`) como en cada reemplazo, de modo que la cadena de eventos deja ver qué contrato acuñó en cada tramo.
+* **Dripping:** la energía no se acuña de golpe, se **"gotea"** con el paso del tiempo. El productor inicia su reloj, el generador acumula kWh a tasa constante y el productor los reclama en tramos (*drips*). Cada tramo queda registrado on-chain y la suma de todos (`totalDripped`) es la base de los hitos y de los `GreenCertificate`. Flujo completo:
+  1. El inspector certifica el medidor del productor.
+  2. El productor llama a `claimEnergy()` por primera vez: **inicia el reloj** y no recibe nada.
+  3. Pasa el tiempo y la energía se acumula (`pendingEnergy()` muestra cuánta hay).
+  4. El productor llama a `claimEnergy()` de nuevo: se acuñan los kWh enteros acumulados (un *drip*) y se registra su ventana *desde / hasta*.
+  5. Al acumular cada 100 kWh se registra un hito, que habilita reclamar un `GreenCertificate`.
 * `SolarGenerationMock` (en `contracts/mocks/`) es ese generador. Parámetros de la simulación:
 
 | Parámetro | Valor |
 | :--- | :--- |
 | Generación | 5 kWh por hora simulada, igual para todos los productores |
 | Aceleración | 1 hora simulada = 60 s reales (1 kWh cada 12 s) |
-| Tope de acumulación | 24 h simuladas (1440 s ≈ 120 kWh por reclamo) |
+| Tope de acumulación | 24 h simuladas (1440 s = 24 min reales ≈ 120 kWh por reclamo) |
+| Hito | Cada 100 kWh acumulados (`KWH_PER_MILESTONE`) |
 | Curva día/noche | No: generación constante |
 
 * El **primer** `claimEnergy()` solo inicia el reloj del productor (`ClockStarted`) y no acuña nada. Los reclamos siguientes acuñan los kWh enteros acumulados y conservan el resto de tiempo que no alcanzó para un kWh completo.
+* ⚠️ **El tope descarta energía:** si el productor tarda más de 24 h simuladas (24 min reales) en reclamar, solo se acuñan las últimas 24 h y el tiempo anterior **se pierde**. Conviene reclamar seguido, sobre todo en la demo.
 * `pendingEnergy(address)` permite al dashboard mostrar los kWh disponibles antes de firmar.
-* **Registro de lo generado (trazabilidad):** cada reclamo emite `EnergyDripped(producer, amount, periodStart, periodEnd, totalDripped)` y guarda on-chain el acumulado (`totalDripped`), la cantidad de tramos (`dripCount`), el fin de la última ventana (`lastDripAt`) y el inicio del reloj (`clockStart`). Al cruzar cada múltiplo de `KWH_PER_MILESTONE` (100 kWh) el generador registra el hito con `MilestoneReached`, fechado en el **instante real de generación** (reconstruido con la tasa constante de la simulación), no en el momento del reclamo. `generationSummary(address)` devuelve todo junto para el dashboard. Detalle completo en [docs/CAMBIOS_DRIPPING_CERTIFICADOS.md](docs/CAMBIOS_DRIPPING_CERTIFICADOS.md).
+* **Registro de lo generado (trazabilidad):** cada drip guarda estado on-chain y emite eventos.
+
+| Dato | Qué guarda |
+| :--- | :--- |
+| `EnergyDripped(producer, amount, periodStart, periodEnd, totalDripped)` | Evento por cada reclamo, con la ventana de tiempo liquidada |
+| `totalDripped` | kWh acumulados históricamente (base de los hitos) |
+| `dripCount` | Cantidad de tramos reclamados |
+| `lastDripAt` | Fin de la ventana del último tramo |
+| `clockStart` | Instante en que arrancó el reloj del productor |
+| `MilestoneReached` | Evento al cruzar cada múltiplo de 100 kWh |
+
+  Los hitos se fechan en el **instante real de generación** (reconstruido con la tasa constante de la simulación), no en el momento del reclamo. `generationSummary(address)` devuelve todo junto para el dashboard. Detalle completo en [docs/CAMBIOS_DRIPPING_CERTIFICADOS.md](docs/CAMBIOS_DRIPPING_CERTIFICADOS.md).
 * El consumo se modela quemando tokens (`ERC20Burnable`) desde el panel de energía.
 
 ### 5.2. Mercado P2P de energía (`EnergyMarket`)
@@ -147,14 +166,35 @@ La energía no se acuña libremente: el flujo es **"reclamar energía generada"*
 El contrato implementa una máquina de estados de cinco posiciones con escrow y doble confirmación:
 
 ```
-   publishService()        hireService()        markServiceCompleted-        confirmServiceCompletion-
-        │                  (escrow CCREDIT)      ByProvider()                 ByClient()  (libera fondos)
-        ▼                        ▼                     ▼                             ▼
-   [0 Available] ──────► [1 InProgress] ──────► [2 PendingClientConf.] ──────► [3 Completed]
-        │                        │                     │
-        │ cancelService()        └──── refundServiceByClient() ────┐
-        ▼                                                          ▼
-   [4 Cancelled]  ◄─────────────────────────────────────── [4 Cancelled / reembolsado]
+publishService()
+      |
+      v
++---------------+  hireService()   +----------------+
+| 0 Available   | ---------------> | 1 InProgress   | ----------+
+|               |  (escrow CCREDIT)|                |           |
++---------------+                  +----------------+           |
+      |                                  |                      |
+      |                                  | markServiceCompleted-|
+      |                                  | ByProvider()         |
+      |                                  v                      |
+      |                            +----------------------+     |
+      |                            | 2 PendingClientConf. | ----+
+      |                            +----------------------+     |
+      |                                  |                      |
+      |                                  | confirmService-      |
+      |                                  | CompletionByClient() |
+      |                                  | (libera fondos)      |
+      |                                  v                      |
+      |                            +----------------+           |
+      |                            | 3 Completed    |           |
+      |                            +----------------+           |
+      |                                                         |
+      | cancelService()           refundServiceByClient()       |
+      |                           (devuelve CCREDIT al cliente) |
+      v                                                         |
++---------------+                                               |
+| 4 Cancelled   | <---------------------------------------------+
++---------------+
 ```
 
 * Los `CCREDIT` quedan retenidos por el propio contrato mientras el servicio está en curso.
@@ -176,7 +216,6 @@ El contrato gestiona el **registro y el acceso por turnos** a los recursos físi
 * **Cancelar y completar:** `cancelReservation()` antes de que empiece el slot y `completeReservation()` durante el slot, que libera el cupo sin reabrir el turno.
 * **Historial de reservas:** cada reserva queda registrada en el storage (`ReservationRecord` con estado y fechas de creación y cierre), incluso las canceladas. La pestaña muestra una tabla con filtros por alcance (mis reservas / historial completo), estado, activo y rango de fechas. Detalle en [docs/CAMBIOS_HISTORIAL_RESERVAS.md](docs/CAMBIOS_HISTORIAL_RESERVAS.md).
 * **No transferible:** los activos de tipo `OPEN` no pueden transferirse entre vecinos; solo se permiten el *mint* inicial al DAO y el *burn*.
-* **Modalidad `INVESTMENT` (no habilitada):** la estructura ya reserva campos para supply de fracciones, precio, tope por wallet y fecha límite de venta, pero `createAsset` revierte para ese tipo. La propiedad fraccionada y el reparto de dividendos quedan fuera de esta versión.
 
 ### 5.5. Usos del `GreenCertificate` (ERC-721)
 
@@ -214,7 +253,7 @@ Para garantizar una democracia barrial real y evitar que los propietarios con ma
 
 ### 6.2.1. Panel de propuestas
 
-La pestaña de Gobernanza muestra por defecto las propuestas **en curso** (en votación y
+La pestaña de Gobernanza (Propuestas y Votación) muestra por defecto las propuestas **en curso** (en votación y
 aprobadas) y permite filtrar el historial por estado (`En votación`, `Listas para ejecutar`,
 `Ejecutadas`, `Rechazadas`, `Canceladas`, `Todas`) y acotarlo a **las propuestas propias**.
 El panel relee los estados on-chain de forma periódica: cuando otro vecino emite el voto que
@@ -304,7 +343,7 @@ El inspector abre la DApp desde el navegador interno de MetaMask Mobile. La DApp
 │            │ verifier                            createAsset()  │ onlyDAO    │
 │   ┌────────┴─────────┐   mint()   ┌────────────────────┐   ┌────┴─────────┐  │
 │   │   EnergyToken    │ ◄───────── │ SolarGenerationMock│   │SharedAssetNFT│  │
-│   │  ERC-20 (0 dec)  │            │ drip + hitos       │   │   ERC-1155   │  │
+│   │  ERC-20 (0 dec)  │            │ dripping + hitos   │   │   ERC-1155   │  │
 │   └────────┬─────────┘            └─────────┬──────────┘   └──────────────┘  │
 │            │ escrow kWh ↔ CCREDIT           │ hitos + ventana generada       │
 │   ┌────────┴─────────┐   ┌──────────────────┴─────┐   ┌────────────────────┐ │
@@ -388,7 +427,7 @@ Direcciones vigentes, configuradas en [frontend/contracts.js](frontend/contracts
 | `EnergyMarket` | `0x02Da0e7bA033E5E6Ba427789D6980f3b93bfBd0d` |
 | `GreenCertificate` | `0x667FD8fb0d4B4a59D051bC38EE26913E3211353B` |
 | `CommunityCredit` | `0xF96dBE20f9523f88AC4A0556136E9F40871b3727` |
-| `SharedAssetNFT` | `0x1FAef542473B2caee230ef20ac261F9ecBE4612C` |
+| `SharedAssetNFT` | `0xA9A79035aa9C42ed39afC37FA9f31Dbb61Ad3698` |
 | `MockVerifier` *(solo desarrollo)* | `0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E` |
 
 > **Sincronización de direcciones:** `frontend/contracts.js` es el **único** lugar a tocar después de cada deploy; esta tabla lo refleja. Antes de usar un despliegue conviene correr el checklist de §11.2: `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, así que el redeploy de una dependencia se propaga en cascada.
@@ -485,9 +524,7 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 
 ---
 
-## 13. Estado de Implementación
-
-### 13.1. Implementado y desplegado
+## 13. Estado de Implementación y deploy
 
 - [x] RBAC on-chain completo con auto-registro de consumidores y roles sincronizados con la DApp.
 - [x] Generación solar simulada, acuñación restringida al generador y quema de kWh al consumir.
@@ -496,26 +533,14 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 - [x] Certificación de medidores por QR, con generación del QR, escaneo con cámara y revocación.
 - [x] DAO con 1 miembro = 1 voto, cuenta regresiva, cancelación y ejecución de acciones arbitrarias.
 - [x] Ejecución de propuestas apenas se alcanza el quórum, sin esperar el cierre de la votación.
-- [x] Alta **y baja** de inspectores propuesta, votada y ejecutada desde el panel de Gobernanza (`assignInspector` / `revokeInspector`).
+- [x] Alta y baja de inspectores propuesta, votada y ejecutada desde el panel de Gobernanza (`assignInspector` / `revokeInspector`).
 - [x] Filtros de propuestas por estado y por autor, con acceso al historial completo.
 - [x] Banco de Tiempo con escrow, doble confirmación, reembolso e historial filtrable.
-- [x] Compra de CCREDIT con ETH a tasa fija desde la pestaña **Comprar CCREDIT**, con validación previa del contrato desplegado (red, bytecode, nombre, símbolo, decimales, tasa y `AccessManager`) antes de habilitar el envío.
+- [x] Compra de CCREDIT con ETH a tasa fija desde la pestaña Comprar CCREDIT, con validación previa del contrato desplegado (red, bytecode, nombre, símbolo, decimales, tasa y `AccessManager`) antes de habilitar el envío.
 - [x] Canje único de cada `GreenCertificate` por 100 CCREDIT, con el estado del bono visible en el panel de Certificados.
 - [x] Activos compartidos con alta vía propuesta DAO, reservas por slots, cancelación y finalización anticipada.
 - [x] `GreenCertificate` con hitos cada 100 kWh goteados por el generador, traza de generación dentro del NFT (ventana *desde / hasta*, kWh del tramo y generador de origen), galería de NFTs y panel de beneficios.
 - [x] UX transaccional unificada: modal de confirmación, traducción de errores del contrato y enlaces a Etherscan por sección.
-
-### 13.2. Fuera del alcance de esta versión
-
-- [ ] Firma SIWE (*Sign-In with Ethereum*) como capa de autenticación adicional.
-- [ ] Interfaz para `CommunityCredit.sellTokens()` (venta de CCREDIT por ETH) y para la revocación de productores por parte del Inspector (`revokeProducer()`): ambas existen on-chain pero solo se pueden invocar desde Remix o el explorador.
-- [ ] Modalidad `INVESTMENT` de `SharedAssetNFT`: venta de fracciones, tope por wallet y reparto de dividendos.
-- [ ] Pago de reservas en `CommunityCredit`, fianzas, checkin/checkout y reporte de daños.
-- [ ] Registro on-chain del préstamo y la devolución de herramientas por QR.
-- [ ] Pagos P2P presenciales por escaneo entre celulares.
-- [ ] Tesoro de la DAO con fondos y desembolsos en ETH.
-- [ ] WalletConnect, múltiples dispositivos por productor e integración con medidores físicos.
-- [ ] Suite de tests automatizados.
 
 ---
 
@@ -525,23 +550,10 @@ Antes de firmar, cada operación muestra un modal con el contrato, la acción y 
 | :--- | :--- | :--- |
 | Generación simulada, no real | Los kWh no corresponden a energía física | Reemplazar el generador por lecturas firmadas de un medidor (EIP-712) u oráculo |
 | Misma tasa para todos los productores | Un inspector podría certificar varias wallets propias y multiplicar la generación | Fijar la capacidad por productor al momento de certificar |
-| `owner` de `EnergyToken` y `CommunityCredit` | Sigue siendo el deployer: puede cambiar el `verifier`, el `generator` o el `greenCertificate`, y acuñar `CCREDIT` hasta el tope de supply, lo que constituye un admin central de facto. `GreenCertificate` también es `Ownable`, pero hoy ninguna de sus funciones usa `onlyOwner`: el ownership queda como reserva para futuras extensiones | `transferOwnership(dao)` una vez validada la gobernanza |
-| Revocación de productor por el Inspector | `revokeProducer()` quita el `PRODUCER_ROLE` en el AccessManager, pero el `verifier` del token es `QRVerificationNode`: la wallet revocada sigue pudiendo reclamar energía hasta que ejecute `revokeDevice()`. Además no hay UI para esa llamada | Que `revokeProducer()` llame al nodo QR, o unificar el `verifier` en el AccessManager |
-| `periodStart` del primer certificado | Usa el inicio del reloj, que puede incluir tiempo descartado por el tope de 24 h simuladas | Aceptado: los kWh del tramo (`kwhInPeriod`) sí son exactos |
 | Tesoro de la DAO | `CommunityDAO` no implementa `receive()`, por lo que no puede custodiar ETH; las acciones se ejecutan con `value = 0` | Agregar `receive()` y una política de desembolsos |
 | Parámetros de la DAO acelerados | `VOTING_DURATION` de 2 minutos y quórum de 2 son valores de demo | Parametrizar por gobernanza |
-| Ejecución apenas hay quórum | Una propuesta se ejecuta con el mínimo de votos aunque el resto del barrio no se haya expresado todavía | Subir el quórum o exigir un porcentaje del padrón |
-| Sin evidencia documental de la votación | El resultado solo queda en los eventos `Voted` / `ProposalExecuted`: no hay un resumen publicado de quién votó qué | Publicar un acta verificable al ejecutar la propuesta |
 | El candidato a inspector no consiente | `assignInspector()` otorga el rol a una wallet que nunca firmó nada; la DApp le mostrará la pestaña de Inspector a alguien que quizá no pidió serlo | Exigir una aceptación previa del candidato, o un alta en dos pasos |
-| El primer inspector depende del bootstrap | Como el alta exige quórum, en una red nueva el inspector inicial debe nombrarse mientras el deployer todavía es la DAO provisoria | Aceptado: es la única ventana sin gobernanza del despliegue |
-| Un hash no es cifrado | Un `meterId` corto o predecible puede descubrirse por fuerza bruta | IDs con suficiente entropía y, si hace falta, una sal secreta |
-| `MockVerifier` aún listado en el frontend | Es un contrato de desarrollo cuyo `setCertified()` no tiene control de acceso: cualquiera puede darse el alta de productor si el token llegara a apuntar ahí | Quitarlo de `ADDRESSES` en la versión final |
 | Tope de 24 h simuladas | La energía no reclamada tras 24 minutos reales se pierde | Aceptado para la demo |
-| La procedencia de la energía es una heurística | `EnergyToken` es fungible: el mercado registra que el vendedor era productor certificado al publicar y cuánto llevaba generado, pero no puede probar que *esos* kWh salieron de *ese* panel | Energía no fungible (ERC-721/1155 por lote) si se necesita procedencia estricta |
-| Gas de cada compra en el mercado | `buy()` escribe un `Trade` y hace tres `push` a arrays de storage: es bastante más caro que antes | Aceptado: la trazabilidad es el objetivo del cambio |
-| `activeListingIds()` y `marketSummary()` recorren arrays | O(n) sobre el total histórico de ofertas | Alcanza para la escala de la demo; paginar con volumen real |
-| Lecturas secuenciales en los módulos | Los listados iteran contrato a contrato (`for` con `await`), lo que es lento con muchos registros | Indexar por eventos o usar multicall |
-| Sin tests | Todo se prueba directamente contra Sepolia | Agregar tests si el proyecto crece |
 
 ---
 
