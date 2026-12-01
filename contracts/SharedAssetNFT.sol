@@ -35,6 +35,26 @@ contract SharedAssetNFT is ERC1155 {
         bool completed;
     }
 
+    enum ReservationStatus {
+        Reserved,
+        Completed,
+        Cancelled
+    }
+
+    /// @dev Registro append-only de cada reserva. Sobrevive a la cancelacion y al vencimiento
+    ///      de la reserva viva (`_reservations`), que se borra para reabrir el slot.
+    ///      Reserved incluye "en curso" y "finalizada": esos estados dependen de la hora y los
+    ///      deriva el cliente a partir de slotId y slotDuration.
+    struct ReservationRecord {
+        uint256 id;
+        uint256 assetId;
+        uint256 slotId;
+        address reserver;
+        ReservationStatus status;
+        uint256 createdAt;
+        uint256 closedAt;
+    }
+
     ISharedAssetAccessManager public accessManager;
     address public communityDAO;
     uint256 public nextAssetId;
@@ -44,6 +64,11 @@ contract SharedAssetNFT is ERC1155 {
     mapping(uint256 => mapping(uint256 => Reservation)) private _reservations;
     mapping(uint256 => mapping(address => uint256)) public activeReservations;
     mapping(uint256 => mapping(address => uint256[2])) private _reservationSlots;
+
+    // Historial. El id de un registro es su posicion + 1 (0 significa "sin registro").
+    ReservationRecord[] private _records;
+    mapping(address => uint256[]) private _recordIdsByReserver;
+    mapping(uint256 => mapping(uint256 => uint256)) private _liveRecordId;
 
     uint256 public constant MAX_ADVANCE = 30 days;
 
@@ -148,6 +173,7 @@ contract SharedAssetNFT is ERC1155 {
         _removeReservationSlot(assetId, msg.sender, slotId);
         activeReservations[assetId][msg.sender]--;
         delete _reservations[assetId][slotId];
+        _closeRecord(assetId, slotId, ReservationStatus.Cancelled);
         emit ReservationCancelled(assetId, slotId, msg.sender);
     }
 
@@ -166,6 +192,7 @@ contract SharedAssetNFT is ERC1155 {
         reservation.completed = true;
         _removeReservationSlot(assetId, msg.sender, slotId);
         activeReservations[assetId][msg.sender]--;
+        _closeRecord(assetId, slotId, ReservationStatus.Completed);
         emit ReservationCompleted(assetId, slotId, msg.sender);
     }
 
@@ -175,6 +202,49 @@ contract SharedAssetNFT is ERC1155 {
 
     function isSlotAvailable(uint256 assetId, uint256 slotId) external view returns (bool) {
         return _isSlotAvailable(assetId, slotId);
+    }
+
+    /// @notice Cantidad total de reservas registradas (incluye canceladas y completadas).
+    function reservationRecordCount() external view returns (uint256) {
+        return _records.length;
+    }
+
+    /// @notice Cantidad de reservas registradas para una wallet.
+    function reservationRecordCountOf(address reserver) external view returns (uint256) {
+        return _recordIdsByReserver[reserver].length;
+    }
+
+    /// @notice Pagina del historial completo, en orden de creacion.
+    function getReservationRecords(uint256 offset, uint256 limit)
+        external
+        view
+        returns (ReservationRecord[] memory page)
+    {
+        uint256 total = _records.length;
+        if (offset >= total) return new ReservationRecord[](0);
+        uint256 end = offset + limit;
+        if (end > total) end = total;
+        page = new ReservationRecord[](end - offset);
+        for (uint256 i = offset; i < end; i++) {
+            page[i - offset] = _records[i];
+        }
+    }
+
+    /// @notice Pagina del historial de una wallet, en orden de creacion.
+    function getReservationRecordsOf(address reserver, uint256 offset, uint256 limit)
+        external
+        view
+        returns (ReservationRecord[] memory page)
+    {
+        uint256[] storage ids = _recordIdsByReserver[reserver];
+        uint256 total = ids.length;
+        if (offset >= total) return new ReservationRecord[](0);
+        uint256 end = offset + limit;
+        if (end > total) end = total;
+        page = new ReservationRecord[](end - offset);
+        for (uint256 i = offset; i < end; i++) {
+            page[i - offset] = _records[ids[i] - 1];
+        }
     }
 
     function uri(uint256 assetId) public view override returns (string memory) {
@@ -201,7 +271,28 @@ contract SharedAssetNFT is ERC1155 {
         });
         _addReservationSlot(assetId, reserver, slotId);
         activeReservations[assetId][reserver]++;
+
+        uint256 recordId = _records.length + 1;
+        _records.push(ReservationRecord({
+            id: recordId,
+            assetId: assetId,
+            slotId: slotId,
+            reserver: reserver,
+            status: ReservationStatus.Reserved,
+            createdAt: block.timestamp,
+            closedAt: 0
+        }));
+        _recordIdsByReserver[reserver].push(recordId);
+        _liveRecordId[assetId][slotId] = recordId;
         emit AssetReserved(assetId, slotId, reserver);
+    }
+
+    function _closeRecord(uint256 assetId, uint256 slotId, ReservationStatus status) internal {
+        uint256 recordId = _liveRecordId[assetId][slotId];
+        ReservationRecord storage record = _records[recordId - 1];
+        record.status = status;
+        record.closedAt = block.timestamp;
+        delete _liveRecordId[assetId][slotId];
     }
 
     function _isSlotAvailable(uint256 assetId, uint256 slotId) internal view returns (bool) {

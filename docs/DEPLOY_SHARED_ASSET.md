@@ -52,6 +52,10 @@ completeReservation(uint256 assetId, uint256 slotId)
 Consultas disponibles:
 
 ```solidity
+reservationRecordCount()
+reservationRecordCountOf(address reserver)
+getReservationRecords(uint256 offset, uint256 limit)
+getReservationRecordsOf(address reserver, uint256 offset, uint256 limit)
 assets(uint256 assetId)
 getReservation(uint256 assetId, uint256 slotId)
 isSlotAvailable(uint256 assetId, uint256 slotId)
@@ -204,7 +208,7 @@ Si las direcciones actuales de `CommunityDAO` y `CommunityAccessManager` ya est�
 
 Si también se redeploya `CommunityDAO`, repetir el bootstrap completo y actualizar `daoContract` en `CommunityAccessManager` antes de desplegar `SharedAssetNFT`.
 
-En `frontend/contracts.js`, configurar `ADDRESSES.CommunityDAO`, `ADDRESSES.SharedAssetNFT` y `CONFIG.reservationEventsFromBlock` con las direcciones nuevas y el bloque de deploy de `SharedAssetNFT`. El historial de "Mis reservas" consulta `AssetReserved` desde ese bloque.
+En `frontend/contracts.js`, configurar `ADDRESSES.CommunityDAO` y `ADDRESSES.SharedAssetNFT` con las direcciones nuevas. El historial de reservas se lee del storage del contrato (`getReservationRecords*`), por lo que ya no se necesita un bloque de inicio. Ver [CAMBIOS_HISTORIAL_RESERVAS.md](CAMBIOS_HISTORIAL_RESERVAS.md).
 
 ### Identificación de activos por QR en la DApp
 

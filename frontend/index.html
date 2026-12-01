@@ -309,6 +309,54 @@
       <p id="active-reservations-summary" class="legend"></p>
       <div id="my-reservations-container" class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));"></div>
 
+      <div class="history-filter-bar">
+        <div>
+          <h3 style="margin-bottom: .2rem;">Historial de Reservas</h3>
+          <p class="legend" style="margin: 0;">Filtrá por alcance, estado, activo o rango de fechas de creación.</p>
+        </div>
+        <div class="history-filter-controls">
+          <div class="history-filter-buttons" role="group" aria-label="Filtrar por alcance">
+            <button type="button" id="filter-my-reservations" class="active">Mis reservas</button>
+            <button type="button" id="filter-all-reservations">Historial completo</button>
+          </div>
+          <select id="filter-reservation-status" class="history-status-select" aria-label="Filtrar por estado">
+            <option value="all">Todos los estados</option>
+            <option value="reserved">Reservada</option>
+            <option value="inprogress">En curso</option>
+            <option value="finished">Finalizada</option>
+            <option value="completed">Completada</option>
+            <option value="cancelled">Cancelada</option>
+          </select>
+          <select id="filter-reservation-asset" class="history-status-select" aria-label="Filtrar por activo">
+            <option value="all">Todos los activos</option>
+          </select>
+          <input type="date" id="filter-reservation-from" class="history-status-select" aria-label="Creada desde">
+          <input type="date" id="filter-reservation-to" class="history-status-select" aria-label="Creada hasta">
+        </div>
+      </div>
+      <p id="reservation-history-count" class="legend"></p>
+      <div style="overflow-x: auto;">
+        <table id="reservation-history-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Activo</th>
+              <th>Slot</th>
+              <th>Reservante</th>
+              <th>Estado</th>
+              <th>Creada</th>
+              <th>Cerrada</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="reservation-history-body">
+            <tr>
+              <td colspan="8" style="text-align: center; color: #64748b;">No hay reservas registradas todavía.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <div style="background: #f7fafc; border: 1px solid #e6edf5; border-radius: 10px; padding: 1rem; margin: 1rem 0;">
         <h3>Proponer espacio o herramienta</h3>
         <p class="legend">El alta se propone mediante la DAO y requiere alcanzar el quórum para ejecutarse.</p>

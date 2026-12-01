@@ -174,6 +174,7 @@ El contrato gestiona el **registro y el acceso por turnos** a los recursos físi
 * **Reservas por slots:** el tiempo se divide en intervalos de `slotDuration` (1 minuto para la demo, 1 hora o 1 día). Un vecino con `CONSUMER_ROLE` reserva con `reserve(assetId, slotId)` o `reserveByHash(deviceHash, slotId)`.
 * **Reglas vigentes:** el slot debe ser futuro, no puede comenzar más allá de `MAX_ADVANCE` (30 días), un slot ocupado no se puede volver a reservar y cada vecino mantiene como máximo **2 reservas activas por activo**. Las reservas vencidas se liberan automáticamente al reservar de nuevo.
 * **Cancelar y completar:** `cancelReservation()` antes de que empiece el slot y `completeReservation()` durante el slot, que libera el cupo sin reabrir el turno.
+* **Historial de reservas:** cada reserva queda registrada en el storage (`ReservationRecord` con estado y fechas de creación y cierre), incluso las canceladas. La pestaña muestra una tabla con filtros por alcance (mis reservas / historial completo), estado, activo y rango de fechas. Detalle en [docs/CAMBIOS_HISTORIAL_RESERVAS.md](docs/CAMBIOS_HISTORIAL_RESERVAS.md).
 * **No transferible:** los activos de tipo `OPEN` no pueden transferirse entre vecinos; solo se permiten el *mint* inicial al DAO y el *burn*.
 * **Modalidad `INVESTMENT` (no habilitada):** la estructura ya reserva campos para supply de fracciones, precio, tope por wallet y fecha límite de venta, pero `createAsset` revierte para ese tipo. La propiedad fraccionada y el reparto de dividendos quedan fuera de esta versión.
 
@@ -429,7 +430,7 @@ Ninguno de estos pasos es `onlyDAO`. El `owner` de `EnergyToken`, `CommunityCred
 
 #### Fase C — Frontend
 
-14. Actualizar `ADDRESSES` y `CONFIG.reservationEventsFromBlock` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones y el bloque de deploy de `SharedAssetNFT` (el historial de "Mis reservas" consulta el evento `AssetReserved` desde ese bloque, en ventanas de 9000 bloques para respetar los límites de los proveedores RPC). Verificar también que `CONFIG.chainId` corresponda a la red usada.
+14. Actualizar `ADDRESSES` en [frontend/contracts.js](frontend/contracts.js) con las nuevas direcciones (el historial de reservas se lee del storage de `SharedAssetNFT`, ya no de eventos, así que no hace falta un bloque de inicio). Verificar también que `CONFIG.chainId` corresponda a la red usada.
 
 #### Fase D — Pendiente de gobernanza
 
