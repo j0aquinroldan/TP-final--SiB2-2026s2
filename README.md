@@ -426,7 +426,7 @@ Direcciones vigentes, configuradas en [frontend/contracts.js](frontend/contracts
 | `EnergyMarket` | `0x02Da0e7bA033E5E6Ba427789D6980f3b93bfBd0d` |
 | `GreenCertificate` | `0x667FD8fb0d4B4a59D051bC38EE26913E3211353B` |
 | `CommunityCredit` | `0xF96dBE20f9523f88AC4A0556136E9F40871b3727` |
-| `SharedAssetNFT` | `0x1FAef542473B2caee230ef20ac261F9ecBE4612C` |
+| `SharedAssetNFT` | `0xA9A79035aa9C42ed39afC37FA9f31Dbb61Ad3698` |
 | `MockVerifier` *(solo desarrollo)* | `0x7cA6355300dc52b8E05C62970a3f302d2d38cB7E` |
 
 > **Sincronización de direcciones:** `frontend/contracts.js` es el **único** lugar a tocar después de cada deploy; esta tabla lo refleja. Antes de usar un despliegue conviene correr el checklist de §11.2: `QRVerificationNode.accessManager`, `SharedAssetNFT.communityDAO` y `SharedAssetNFT.accessManager` son `immutable`, así que el redeploy de una dependencia se propaga en cascada.
