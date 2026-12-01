@@ -23,21 +23,21 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 ## 2. Los Tres Pilares de la Plataforma
 
 ```
-                                 ┌──────────────────────────────────────────────┐
-                                 │   DApp Comunitaria Barrial (Web3 + Mobile)   │
-                                 └──────────────────────┬───────────────────────┘
-                                                        │
-         ┌──────────────────────────────────────────────┼──────────────────────────────────────────────┐
-         ▼                                              ▼                                              ▼
-┌──────────────────────────────────┐        ┌──────────────────────────────────┐        ┌──────────────────────────────────┐
-│  1. Micro-red de Energía Clean   │        │     2. Banco de Tiempo P2P       │        │  3. Recursos y Herramientas      │
-├──────────────────────────────────┤        ├──────────────────────────────────┤        ├──────────────────────────────────┤
-│ • Generación Solar (kWh) simulada│        │ • Créditos de tiempo social      │        │ • Biblioteca de Herramientas     │
-│ • Mercado P2P de Excedentes      │        │ • Custodia (escrow) de pagos     │        │ • Reserva de Espacios por slots  │
-│ • Trazabilidad Inmutable On-Chain│        │ • Reparaciones y Mantenimiento   │        │ • Alta de activos vía DAO        │
-└──────────────────────────────────┘        └──────────────────────────────────┘        └──────────────────────────────────┘
-   EnergyToken · SolarGeneration-              CommunityCredit (ERC-20 +                   SharedAssetNFT (ERC-1155)
-   Mock · EnergyMarket · GreenCert.            servicios + compra/venta ETH)               + CommunityDAO
+                                   +------------------------------------------+
+                                   | DApp Comunitaria Barrial (Web3 + Mobile) |
+                                   +------------------------------------------+
+                                                         |
+                  +--------------------------------------+--------------------------------------+
+                  v                                      v                                      v
++-----------------------------------+  +-----------------------------------+  +-----------------------------------+
+| 1. Micro-red de Energía Clean     |  | 2. Banco de Tiempo P2P            |  | 3. Recursos y Herramientas        |
++-----------------------------------+  +-----------------------------------+  +-----------------------------------+
+| * Generación Solar (kWh) simulada |  | * Créditos de tiempo social       |  | * Biblioteca de Herramientas      |
+| * Mercado P2P de Excedentes       |  | * Custodia (escrow) de pagos      |  | * Reserva de Espacios por slots   |
+| * Trazabilidad Inmutable On-Chain |  | * Reparaciones y Mantenimiento    |  | * Alta de activos vía DAO         |
++-----------------------------------+  +-----------------------------------+  +-----------------------------------+
+EnergyToken, SolarGeneration-          CommunityCredit (ERC-20 +              SharedAssetNFT (ERC-1155)
+Mock, EnergyMarket, GreenCert.         servicios + compra/venta ETH)          + CommunityDAO
 ```
 
 ---
@@ -47,10 +47,10 @@ El sistema funciona de forma autónoma eliminando administradores centrales e in
 El registro en el sistema se realiza de forma auto-soberana utilizando billeteras criptográficas y verificación de roles en contratos inteligentes.
 
 ```
-┌────────────────────────┐      ┌─────────────────────────┐      ┌─────────────────────────┐
-│ 1. Conexión de Wallet  │ ───► │ 2. registerAsConsumer() │ ───► │ 3. Rol on-chain activo  │
-│    (MetaMask / Web3)   │      │    (Identidad Única)    │      │    (Consumidor / Pro)   │
-└────────────────────────┘      └─────────────────────────┘      └─────────────────────────┘
++--------------------------+      +--------------------------+      +--------------------------+
+| 1. Conexión de Wallet    | ---> | 2. registerAsConsumer()  | ---> | 3. Rol on-chain activo   |
+|    (MetaMask / Web3)     |      |    (Identidad Única)     |      |    (Consumidor / Pro)    |
++--------------------------+      +--------------------------+      +--------------------------+
 ```
 
 ### 3.1. Flujo de Registro Paso a Paso
@@ -147,14 +147,35 @@ La energía no se acuña libremente: el flujo es **"reclamar energía generada"*
 El contrato implementa una máquina de estados de cinco posiciones con escrow y doble confirmación:
 
 ```
-   publishService()        hireService()        markServiceCompleted-        confirmServiceCompletion-
-        │                  (escrow CCREDIT)      ByProvider()                 ByClient()  (libera fondos)
-        ▼                        ▼                     ▼                             ▼
-   [0 Available] ──────► [1 InProgress] ──────► [2 PendingClientConf.] ──────► [3 Completed]
-        │                        │                     │
-        │ cancelService()        └──── refundServiceByClient() ────┐
-        ▼                                                          ▼
-   [4 Cancelled]  ◄─────────────────────────────────────── [4 Cancelled / reembolsado]
+publishService()
+      |
+      v
++---------------+  hireService()   +----------------+
+| 0 Available   | ---------------> | 1 InProgress   | ----------+
+|               |  (escrow CCREDIT)|                |           |
++---------------+                  +----------------+           |
+      |                                  |                      |
+      |                                  | markServiceCompleted-|
+      |                                  | ByProvider()         |
+      |                                  v                      |
+      |                            +----------------------+     |
+      |                            | 2 PendingClientConf. | ----+
+      |                            +----------------------+     |
+      |                                  |                      |
+      |                                  | confirmService-      |
+      |                                  | CompletionByClient() |
+      |                                  | (libera fondos)      |
+      |                                  v                      |
+      |                            +----------------+           |
+      |                            | 3 Completed    |           |
+      |                            +----------------+           |
+      |                                                         |
+      | cancelService()           refundServiceByClient()       |
+      |                           (devuelve CCREDIT al cliente) |
+      v                                                         |
++---------------+                                               |
+| 4 Cancelled   | <---------------------------------------------+
++---------------+
 ```
 
 * Los `CCREDIT` quedan retenidos por el propio contrato mientras el servicio está en curso.
