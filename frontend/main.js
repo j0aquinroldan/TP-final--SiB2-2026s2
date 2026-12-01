@@ -160,6 +160,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (tabName === "certificates" && window.state) {
             await initCertificatesModule(window.state);
         }
+        // El historial del mercado tiene que reflejar las compras de terceros: sin esto, la
+        // pestaña solo se refrescaba después de una transacción propia.
+        if (tabName === "energy" && window.state) {
+            const view = document.getElementById("view");
+            if (view) await renderEnergyModule(view);
+        }
     }
 
     async function refreshUserInterface() {

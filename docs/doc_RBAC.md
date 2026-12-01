@@ -52,7 +52,7 @@ bytes32 public constant CONSUMER_ROLE  = keccak256("CONSUMER_ROLE");
 * **Comportamiento en la DApp:** Mientras la wallet no tenga `CONSUMER_ROLE`, la interfaz muestra únicamente la pantalla de onboarding y oculta todas las pestañas.
 * **Beneficios Inmediatos:**
   * Se otorga de manera automática **1 Voto Base** dentro del contrato `CommunityDAO`.
-  * Acceso a la compra de $kWh$ en el Mercado P2P, al Banco de Tiempo y a la reserva de espacios y herramientas.
+  * Acceso a la compra de $kWh$ en el Mercado P2P, a la compra de CCREDIT con ETH (`buyTokens`), al Banco de Tiempo y a la reserva de espacios y herramientas.
 * **Evento emitido:** `RegisteredConsumer(address indexed account)`.
 
 ### 2.2. Inspector Técnico (`INSPECTOR_ROLE`)
@@ -110,7 +110,7 @@ El requisito de `CONSUMER_ROLE` recae sobre **quien propone** (es el `onlyMember
 ```
 
 * **Baja voluntaria del productor:** `QRVerificationNode.revokeDevice()` la ejecuta el propio productor sobre sí mismo. Borra el `deviceHash`, limpia el flag de certificación y llama a `revokeProducerFromQr()` en el AccessManager. Es el único camino que deja el sistema en un estado completamente consistente.
-* **Revocación por el inspector:** `CommunityAccessManager.revokeProducer(address)` lleva `onlyRole(INSPECTOR_ROLE)`. Revoca el `PRODUCER_ROLE` y, si la cuenta no era consumidora, le concede `CONSUMER_ROLE` para que siga operando como vecino. Emite `RevokedProducer(producer, inspector)`.
+* **Revocación por el inspector:** `CommunityAccessManager.revokeProducer(address)` lleva `onlyRole(INSPECTOR_ROLE)`. Revoca el `PRODUCER_ROLE` y, si la cuenta no era consumidora, le concede `CONSUMER_ROLE` para que siga operando como vecino. Emite `RevokedProducer(producer, inspector)`. **No tiene interfaz en la DApp:** el panel de Inspector solo expone `certifyDevice`, así que hoy esa llamada se hace desde Remix o el explorador. (El botón "Dejar de ser productor" del panel de Energía ejecuta `revokeDevice()`, la baja voluntaria, aunque la función del frontend que lo implementa se llame `revokeProducer`.)
 * **Sin baja de consumidores ni de inspectores:** no existen funciones para retirar `CONSUMER_ROLE` ni `INSPECTOR_ROLE`. La única salida es que el propio titular ejecute `renounceRole()` de `AccessControl` sobre su cuenta. Ver sección 5.
 
 ---
@@ -119,9 +119,9 @@ El requisito de `CONSUMER_ROLE` recae sobre **quien propone** (es el `onlyMember
 
 | Rol | Método de Obtención | Permisos y Capacidades On-Chain |
 | :--- | :--- | :--- |
-| **Consumidor** | Auto-registro público (`registerAsConsumer`) | Comprar energía P2P y quemar kWh, publicar y contratar servicios del Banco de Tiempo, reservar espacios y herramientas, crear propuestas y emitir **1 Voto Base** |
+| **Consumidor** | Auto-registro público (`registerAsConsumer`) | Comprar energía P2P y quemar kWh, comprar y vender CCREDIT contra ETH, publicar y contratar servicios del Banco de Tiempo, reservar espacios y herramientas, crear propuestas y emitir **1 Voto Base** |
 | **Productor** | `certifyDevice()` firmado por un Inspector | Todo lo anterior + reclamar la energía generada (`claimEnergy()`) y publicar ofertas de venta en `EnergyMarket` |
-| **Inspector** | `assignInspector()` ejecutado por la DAO; se da de baja con `revokeInspector()` por el mismo camino | Certificar hardware en campo (`certifyDevice`) y revocar productores (`revokeProducer`) |
+| **Inspector** | `assignInspector()` ejecutado por la DAO; se da de baja con `revokeInspector()` por el mismo camino | Certificar hardware en campo (`certifyDevice`) y revocar productores (`revokeProducer`, sin UI: ver §2.4) |
 | **CommunityDAO** | Implementación del protocolo | `assignInspector()`, `revokeInspector()`, `setQrVerifier()`, `setDaoContract()`, `SharedAssetNFT.createAsset()` y cualquier llamada aprobada por votación |
 
 > El rol de Inspector **no interviene** en `SharedAssetNFT`: el alta de activos compartidos la ejecuta la DAO y las reservas las hace cada vecino con `CONSUMER_ROLE`. No hay certificación de herramientas en campo en esta versión.
@@ -135,7 +135,9 @@ El requisito de `CONSUMER_ROLE` recae sobre **quien propone** (es el `onlyMember
 | `SharedAssetNFT` | `onlyDAO` → `msg.sender == communityDAO` | Crear activos |
 | `QRVerificationNode` | `hasRole(INSPECTOR_ROLE, msg.sender)` | Certificar dispositivos |
 | `EnergyToken` | `verifier.isCertified(to)` | Autorizar la acuñación de kWh |
-| `SolarGeneration` | `energyToken.verifier().isCertified(msg.sender)` | Autorizar el reclamo de energía |
+| `SolarGenerationMock` | `energyToken.verifier().isCertified(msg.sender)` | Autorizar el reclamo de energía |
+| `GreenCertificate` | `solarGenerator.isCertified(msg.sender)` | Autorizar el reclamo de un certificado por hito |
+| `CommunityCredit` | `onlyConsumer` → `CONSUMER_ROLE` | Comprar (`buyTokens`) y vender (`sellTokens`) CCREDIT contra ETH |
 
 `CommunityAccessManager` expone `isCertified(address)` (devuelve `hasRole(PRODUCER_ROLE, account)`) para poder cumplir la interfaz `IVerifier` y actuar como verificador del token. **En el despliegue actual el `verifier` del `EnergyToken` es `QRVerificationNode`, no el AccessManager.** Son dos fuentes de verdad distintas; la consecuencia se detalla en la sección 5.
 
@@ -159,7 +161,7 @@ El requisito de `CONSUMER_ROLE` recae sobre **quien propone** (es el `onlyMember
 | **No se puede revocar el `CONSUMER_ROLE`** | Una wallet registrada es miembro votante para siempre | Aceptado: refuerza el carácter auto-soberano; revisable si hace falta expulsar cuentas |
 | **Una persona puede registrar varias wallets** | La regla "1 Miembro = 1 Voto" se sostiene a nivel wallet, no a nivel persona u hogar. Un vecino con varias direcciones multiplica su poder de voto y puede alcanzar el quórum de 2 por su cuenta | Prueba de unicidad (registro notarial del hogar, atestación social o identidad verificable) |
 | **El inspector puede certificar wallets propias** | Al ser la tasa de generación idéntica para todos, certificar varias wallets multiplica los kWh que entran al sistema | Fijar la capacidad por productor al momento de certificar |
-| **`Ownable` convive con el RBAC** | `EnergyToken`, `CommunityCredit` y `GreenCertificate` siguen siendo `Ownable` con el deployer como `owner`. El owner del token puede ejecutar `setVerifier()` y apuntar a un verificador que certifique a cualquiera, **salteando por completo este modelo de roles** | `transferOwnership(dao)` una vez validada la gobernanza |
+| **`Ownable` convive con el RBAC** | `EnergyToken`, `CommunityCredit` y `GreenCertificate` siguen siendo `Ownable` con el deployer como `owner`. El owner del token puede ejecutar `setVerifier()` y apuntar a un verificador que certifique a cualquiera, o `setGenerator()` y apuntar a un generador que acuñe a voluntad, **salteando por completo este modelo de roles**; el owner del CCREDIT puede acuñar hasta el tope de supply y reapuntar el `GreenCertificate`. En `GreenCertificate` el ownership hoy no habilita nada: ninguna de sus funciones usa `onlyOwner` | `transferOwnership(dao)` una vez validada la gobernanza |
 | **Un hash no es cifrado** | Un `meterId` corto o predecible permite recalcular el `deviceHash` por fuerza bruta a partir de la dirección del productor | IDs con suficiente entropía y, si se requiere privacidad fuerte, una sal secreta |
 | **El filtrado de la interfaz es cosmético** | La DApp oculta la pestaña de Inspector y bloquea el onboarding, pero eso es solo UX: la autorización real la imponen los contratos | Sin acción: es el comportamiento esperado |
 

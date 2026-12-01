@@ -143,9 +143,10 @@ refrescos automáticos y muestran la cantidad de propuestas de cada grupo.
 
 La casilla **"Solo las propuestas que yo propuse"** se combina con el filtro de estado.
 
-El panel se refresca solo: cada 3 segundos actualiza las cuentas regresivas y cada 12 relee
-los estados on-chain, de modo que cuando otro vecino emite el voto que da el quórum, el botón
-**"Ejecutar"** aparece sin recargar la página.
+El panel se refresca solo mientras haya propuestas `Active` o `Succeeded`: cada 3 segundos
+actualiza las cuentas regresivas y cada 4 ticks (12 segundos) relee los estados on-chain —o antes,
+si alguna cuenta regresiva llegó a cero—, de modo que cuando otro vecino emite el voto que da el
+quórum, el botón **"Ejecutar"** aparece sin recargar la página.
 
 Además se agregó el botón **"Cancelar mi propuesta"**, visible solo para el autor mientras la
 propuesta siga en votación y sin quórum (`cancelProposal()` ya existía en el contrato pero no
@@ -169,7 +170,7 @@ cascada.
 | `QRVerificationNode` | **Sí** | Su `accessManager` es `immutable` |
 | `SharedAssetNFT` | **Sí** | Su `communityDAO` y su `accessManager` son `immutable` |
 | `EnergyToken` | No, pero se reconfigura | `setVerifier(nuevoQrNode)`, `onlyOwner` (el deployer sigue siendo owner) |
-| `SolarGeneration`, `EnergyMarket`, `GreenCertificate`, `CommunityCredit` | No | No dependen del AccessManager ni de la DAO |
+| `SolarGenerationMock`, `EnergyMarket`, `GreenCertificate`, `CommunityCredit` | No | No dependen del AccessManager ni de la DAO |
 
 ### 5.2. Qué se pierde y qué sobrevive
 
@@ -183,7 +184,7 @@ cascada.
 
 ### 5.3. Orden de despliegue
 
-Es el bootstrap de la sección 11.1 del README, con dos aclaraciones:
+Es el bootstrap de la sección 11.1 del README (que ya incorpora estos pasos), con el agregado de `EnergyToken.setVerifier()` por tratarse de un redeploy y no de una instalación desde cero:
 
 1. `CommunityAccessManager(walletDeployer)` — la wallet del deployer queda como **DAO provisoria**.
 2. `CommunityDAO(nuevoAccessManager)`.

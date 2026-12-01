@@ -144,9 +144,9 @@ SharedAssetNFT.accessManager() == dirección de CommunityAccessManager
 
 Los contratos no relacionados con este cambio pueden desplegarse según su flujo actual:
 
-1. `QRVerificationNode(accessManager)` si se seguirá usando el módulo QR.
-2. Configurar `qrVerifier` en `CommunityAccessManager` mediante una propuesta ejecutada por la DAO.
-3. `EnergyToken`, `SolarGenerationMock`, `EnergyMarket` y `GreenCertificate` según sus constructores actuales.
+1. `QRVerificationNode(accessManager)` si se seguirá usando el módulo QR. Conviene desplegarlo **antes** del paso 3 de este bootstrap: solo depende del AccessManager.
+2. Configurar `qrVerifier` en `CommunityAccessManager`. Es `onlyDAO`, así que lo más simple es llamarlo desde la wallet provisoria mientras sigue siendo la DAO (junto con `assignInspector`, para tener un inspector el día cero). Si la gobernanza ya se cedió, hace falta una propuesta votada y ejecutada, y para votar hacen falta dos wallets registradas. Ver la sección 11.1 del README.
+3. `EnergyToken(qrNode)`, `SolarGenerationMock(energyToken)` + `EnergyToken.setGenerator(...)`, `GreenCertificate(solarGenerationMock)`, `CommunityCredit(initialSupply, maxSupply, accessManager, greenCertificate)` y `EnergyMarket(energyToken, communityCredit)`. El orden importa: cada uno recibe en el constructor la dirección del anterior (detalle en la sección 11.1 del README).
 4. Actualizar las direcciones usadas por la DApp en `frontend/contracts.js` si se redeployó el sistema completo.
 
 ## Crear un activo mediante la DAO
@@ -217,4 +217,4 @@ La interfaz puede generar un QR para cada activo y leerlo para seleccionar y res
 - Escrow y reembolsos.
 - Dividendos pull.
 - Checkout, checkin, fianza y reporte de daños.
-- Integración de QR para reservas.
+- Reserva directa desde el QR: el escaneo solo **selecciona y resalta** el activo; `reserveByHash(deviceHash, slotId)` existe en el contrato pero la DApp reserva siempre con `reserve(assetId, slotId)` después de elegir un slot.
