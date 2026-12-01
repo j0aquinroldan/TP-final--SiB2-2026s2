@@ -13,7 +13,6 @@ const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 let historyScope = "mine";        // "mine" | "all"
 let historyRole = "all";          // "all" | "seller" | "buyer"
 let historyListingStatus = "all"; // "all" | "0" | "1" | "2"
-let historyCounterparty = "";
 let historyFrom = "";             // "YYYY-MM-DD"
 let historyTo = "";
 
@@ -143,13 +142,6 @@ function buildMovements(trades, listingById, me) {
   return movements.sort((a, b) => b.timestamp - a.timestamp);
 }
 
-function counterpartyOf(movement, me) {
-  const mine = me.toLowerCase();
-  if (movement.seller.toLowerCase() === mine) return movement.buyer || "";
-  if (movement.buyer && movement.buyer.toLowerCase() === mine) return movement.seller;
-  return `${movement.seller} ${movement.buyer || ""}`;
-}
-
 /// Filtros que no dependen del estado de la oferta: se aplican también para contar por estado.
 function matchesBaseFilters(movement, me) {
   const mine = me.toLowerCase();
@@ -158,11 +150,6 @@ function matchesBaseFilters(movement, me) {
 
   if (historyRole === "seller" && !isSeller) return false;
   if (historyRole === "buyer" && !isBuyer) return false;
-
-  if (historyCounterparty.trim()) {
-    const needle = historyCounterparty.trim().toLowerCase();
-    if (!counterpartyOf(movement, me).toLowerCase().includes(needle)) return false;
-  }
 
   if (historyFrom) {
     const from = new Date(`${historyFrom}T00:00:00`).getTime() / 1000;
@@ -211,7 +198,7 @@ function historyRowsHtml(movements, me) {
 }
 
 function emptyHistoryMessage() {
-  if (historyCounterparty.trim() || historyFrom || historyTo || historyListingStatus !== "all" || historyRole !== "all") {
+  if (historyFrom || historyTo || historyListingStatus !== "all" || historyRole !== "all") {
     return "No hay operaciones que coincidan con los filtros seleccionados.";
   }
   return historyScope === "mine"
@@ -236,7 +223,7 @@ function renderHistorySection(me) {
           <h2 style="margin-bottom: .2rem;">Historial del mercado</h2>
           <p class="legend" style="margin: 0;">
             Cada compra queda registrada on-chain con comprador, cantidad, precio y fecha.
-            Filtrá por alcance, rol, estado de la oferta, contraparte o rango de fechas.
+            Filtrá por alcance, rol, estado de la oferta o rango de fechas.
           </p>
         </div>
         <div class="history-filter-controls">
@@ -258,8 +245,6 @@ function renderHistorySection(me) {
         </div>
       </div>
       <div class="history-filter-controls" style="margin-bottom: .75rem;">
-        <input type="text" id="market-filter-counterparty" class="history-status-select"
-               placeholder="Contraparte: 0x…" value="${escapeHtml(historyCounterparty)}" aria-label="Filtrar por contraparte">
         <label class="legend" style="margin: 0;">Desde
           <input type="date" id="market-filter-from" class="history-status-select" value="${escapeHtml(historyFrom)}">
         </label>
@@ -284,8 +269,7 @@ function renderHistorySection(me) {
     </section>`;
 }
 
-/// Re-render local de la tabla: evita volver a leer la cadena y no pierde el foco del input de
-/// contraparte mientras se escribe.
+/// Re-render local de la tabla: evita volver a leer la cadena al cambiar un filtro client-side.
 function refreshHistoryTable(root, me) {
   const body = root.querySelector("#market-history-body");
   if (!body) return;
@@ -326,9 +310,6 @@ function attachHistoryListeners(root, me, reload) {
 
   const statusSelect = root.querySelector("#market-filter-status");
   if (statusSelect) statusSelect.onchange = () => { historyListingStatus = statusSelect.value; local(); };
-
-  const counterpartyInput = root.querySelector("#market-filter-counterparty");
-  if (counterpartyInput) counterpartyInput.oninput = () => { historyCounterparty = counterpartyInput.value; local(); };
 
   const fromInput = root.querySelector("#market-filter-from");
   if (fromInput) fromInput.onchange = () => { historyFrom = fromInput.value; local(); };
@@ -434,7 +415,12 @@ export async function render(root) {
     <td>${ethers.formatEther(listing.pricePerKwh)} CCREDIT</td>
     <td>${listing.seller.toLowerCase() === me.toLowerCase()
       ? `<button data-cancel="${listing.id}">Cancelar</button>`
-      : `<input type="number" min="1" max="${listing.amount}" value="${listing.amount}" id="q${listing.id}"><button data-buy="${listing.id}">Comprar</button>`}</td>
+      : `<div class="buy-controls">
+           <input type="number" min="1" max="${listing.amount}" step="1" value="${listing.amount}"
+                  id="q${listing.id}" data-buy-input="${listing.id}" aria-describedby="buy-hint-${listing.id}">
+           <button data-buy="${listing.id}">Comprar</button>
+           <small class="buy-hint" id="buy-hint-${listing.id}" role="status">Máximo ${listing.amount} kWh.</small>
+         </div>`}</td>
   </tr>`).join("");
 
   root.innerHTML = `
@@ -570,10 +556,67 @@ export async function render(root) {
     };
   }
 
+  // Validación de la cantidad a comprar. La oferta no puede vender más kWh de los que le quedan,
+  // así que el botón se bloquea antes de pedir una firma que la cadena iba a rechazar igual.
+  const buyFields = new Map();
+  listings.forEach((listing) => {
+    const input = root.querySelector(`[data-buy-input="${listing.id}"]`);
+    const button = root.querySelector(`[data-buy="${listing.id}"]`);
+    const hint = root.querySelector(`#buy-hint-${listing.id}`);
+    if (!input || !button || !hint) return;
+
+    const showError = (message) => {
+      button.disabled = Boolean(message);
+      input.classList.toggle("input-error", Boolean(message));
+      hint.classList.toggle("buy-hint-error", Boolean(message));
+      hint.textContent = message || `Máximo ${listing.amount} kWh.`;
+    };
+
+    const validate = () => {
+      // Un <input type="number"> devuelve "" ante texto inválido ("1e5", "-", "1.5"…).
+      const raw = input.value.trim();
+      if (!/^\d+$/.test(raw)) {
+        showError("Ingresá una cantidad entera de kWh.");
+        return false;
+      }
+      const quantity = BigInt(raw);
+      if (quantity === 0n) {
+        showError("La cantidad mínima es 1 kWh.");
+        return false;
+      }
+      if (quantity > listing.amount) {
+        showError(`La oferta #${listing.id} solo tiene ${listing.amount} kWh disponibles.`);
+        return false;
+      }
+      showError("");
+      return true;
+    };
+
+    input.oninput = validate;
+    buyFields.set(listing.id, { validate, showError });
+    validate();
+  });
+
   root.querySelectorAll("[data-buy]").forEach((button) => {
     button.onclick = async () => {
       const listing = listings.find((item) => item.id === Number(button.dataset.buy));
+      const field = buyFields.get(listing.id);
+      if (field && !field.validate()) return;
       const quantity = amount(`#q${listing.id}`);
+
+      // Otra compra pudo haber vaciado la oferta desde que se renderizó la tabla: se revalida
+      // contra la cadena para no mandar una transacción condenada a revertir.
+      const fresh = await market.listings(listing.id);
+      if (Number(fresh.status) !== 0 || fresh.amount < quantity) {
+        field?.showError(
+          Number(fresh.status) !== 0
+            ? `La oferta #${listing.id} ya no está activa. Actualizando la tabla…`
+            : `La oferta #${listing.id} ahora solo tiene ${fresh.amount} kWh. Actualizando la tabla…`,
+        );
+        await refresh();
+        return;
+      }
+
       const total = quantity * listing.pricePerKwh;
       const marketAddress = await market.getAddress();
       if ((await credit.allowance(me, marketAddress)) < total) {

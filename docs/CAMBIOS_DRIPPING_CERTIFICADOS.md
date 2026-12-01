@@ -25,8 +25,11 @@ El reclamo sigue siendo **manual, con botón**: nada se acuña solo. Son dos bot
           NFT soulbound con la ventana de generación que lo respalda
 ```
 
-> Estado: los contratos fueron escritos pero **no compilados ni probados** (se compilan en Remix,
-> igual que el resto del proyecto).
+> Estado: **desplegado en Sepolia**, junto con los cambios de
+> [CAMBIOS_TRAZABILIDAD_MERCADO.md](CAMBIOS_TRAZABILIDAD_MERCADO.md), en la misma tanda de deploy.
+> Las direcciones vigentes están en [`frontend/contracts.js`](../frontend/contracts.js) y en la
+> sección 11 del README. Se compiló en Remix, igual que el resto del proyecto; no hay tests
+> automatizados.
 
 ## 2. Cambios por contrato
 
@@ -65,13 +68,18 @@ Ejemplo: un productor con 80 kWh acumulados reclama un tramo de 60 kWh que cubre
 El bucle que registra hitos está acotado: el tope por reclamo es 120 kWh, así que como mucho cruza
 2 hitos de 100 kWh por transacción.
 
-También se corrigió el import: el archivo vive en `contracts/mocks/`, así que ahora importa
-`../EnergyToken.sol` (antes `./EnergyToken.sol`, que no resuelve con esa estructura de carpetas).
+> **Nota sobre el import.** El archivo vive en `contracts/mocks/` pero importa
+> `./EnergyToken.sol`. Eso resuelve en Remix cuando los dos archivos están en la misma carpeta del
+> workspace (que es como se compiló y desplegó), pero **no con la estructura de carpetas de este
+> repositorio**, donde debería ser `../EnergyToken.sol`. Si se compila el repo tal cual, hay que
+> corregir esa ruta.
 
 ### `GreenCertificate` (modificado)
 
-- El constructor ahora recibe **`(initialOwner, solarGenerator)`**: el certificado depende del
-  generador, no del token.
+- El constructor ahora recibe **un solo parámetro, `(solarGenerator)`**: el certificado depende del
+  generador, no del token. El `owner` no se pasa por constructor; se fija en el deployer con
+  `Ownable(msg.sender)`. Hoy ninguna función del contrato usa `onlyOwner`: el ownership queda
+  disponible por si más adelante hace falta.
 - Los hitos ya no se miden con `EnergyToken.totalGenerated` sino con
   `SolarGenerator.totalDripped` / `milestonesReached`. En la práctica el número coincide mientras
   el generador vigente sea el único que acuñó, pero la diferencia es conceptual: el hito pasa a
@@ -133,10 +141,12 @@ struct CertificateData {
 - Se conserva `certificateRedeemed(tokenId)` como lectura sobre el certificado vigente, para no
   romper el frontend ni el ABI que ya usaba la dApp.
 
-### `EnergyMarket` (sin cambios de código)
+### `EnergyMarket`
 
-No se toca, pero guarda el token como `immutable`, así que **hay que redeployarlo** porque cambia
-`EnergyToken`.
+En este cambio no se tocó, pero guarda el token como `immutable`, así que **hubo que
+redeployarlo** porque cambia `EnergyToken`. Se aprovechó esa misma tanda para desplegar la versión
+con historial de operaciones descrita en
+[CAMBIOS_TRAZABILIDAD_MERCADO.md](CAMBIOS_TRAZABILIDAD_MERCADO.md).
 
 ## 3. Orden de deploy
 
@@ -147,7 +157,7 @@ certificados, las propuestas y los activos compartidos.
 1. `EnergyToken(qrVerificationNode)` — el verificador es el QR node ya desplegado
 2. `SolarGenerationMock(energyToken)`
 3. `energyToken.setGenerator(solarGenerationMock)`
-4. `GreenCertificate(walletDeployer, solarGenerationMock)`
+4. `GreenCertificate(solarGenerationMock)` — el owner queda en la wallet que despliega
 5. `CommunityCredit(initialSupply, maxSupply, accessManager, greenCertificate)`
 6. `EnergyMarket(energyToken, communityCredit)`
 
@@ -170,7 +180,7 @@ un deploy suelto y una llamada del owner (o una propuesta del DAO).
 
 ## 4. Cambios en el frontend
 
-- `contracts.js`: pegar las 5 direcciones nuevas (hay un `TODO` al lado de cada una). Se
+- `contracts.js`: ya están pegadas las 5 direcciones nuevas del deploy. Se
   actualizaron los ABIs de `GreenCertificate` (struct y evento nuevos), `CommunityCredit`
   (`setGreenCertificate`, `certificateRedeemedBy`), `EnergyToken` (`generator` / `setGenerator`) y
   el `SOLAR_GENERATOR_ABI`, que ahora expone todo el registro de generación. `SolarGenerator` se
@@ -193,7 +203,7 @@ un deploy suelto y una llamada del owner (o una propuesta del DAO).
 | Tope de 24 h simuladas | La energía no reclamada tras 24 minutos reales se pierde y no cuenta para los hitos | Aceptado para la demo |
 | Hitos de 100 kWh fijos | Cambiar el valor implica redeployar el generador (y apuntar el token con `setGenerator`) | Hacerlo configurable por el DAO si se necesita |
 | `solarGenerator` es `immutable` en el certificado | Si se reemplaza el generador, el certificado vigente sigue leyendo el viejo (y el nuevo arranca con `totalDripped` en 0) | Deployar un GreenCertificate apuntando al generador nuevo y enlazarlo con `CommunityCredit.setGreenCertificate` — sin tocar saldos ni servicios |
-| `owner` del token y del CCREDIT | Puede cambiar generador / certificado: admin central de facto | `transferOwnership(dao)` cuando el DAO tome el control |
+| `owner` del token y del CCREDIT | Puede cambiar generador / certificado y acuñar CCREDIT hasta el tope: admin central de facto | `transferOwnership(dao)` cuando el DAO tome el control |
 | Certificados del contrato viejo | No son canjeables en el CCREDIT nuevo | Aceptado: la demo arranca de cero |
 | Sin tests | Todo se prueba directamente en Sepolia | Agregar tests si el proyecto crece |
 

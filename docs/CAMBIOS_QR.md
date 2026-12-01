@@ -40,20 +40,24 @@ La DApp debe publicarse mediante HTTPS para poder acceder a la cámara.
 - Múltiples dispositivos por productor.
 - Firma del fabricante o mediciones reales del dispositivo.
 - Integración con medidores físicos.
-- DAO completa para administrar inspectores.
 - SIWE u otro sistema adicional de identidad.
 - Capacidad de generación específica por dispositivo.
 - Metadata pública adicional del dispositivo.
+
+> **Actualización:** el alta y la baja de inspectores ya se administran por votación en
+> `CommunityDAO` (`assignInspector` / `revokeInspector` con `onlyDAO`), desde el panel de
+> Gobernanza. Ver [CAMBIOS_DAO.md](CAMBIOS_DAO.md) y [doc_RBAC.md](doc_RBAC.md).
 
 ## Deploy
 
 El orden recomendado es:
 
-1. `CommunityAccessManager`
-2. `QRVerificationNode`
-3. `CommunityAccessManager.setQrVerifier(qrNode)`
+1. `CommunityAccessManager(daoProvisoria)`
+2. `QRVerificationNode(accessManager)`
+3. `CommunityAccessManager.setQrVerifier(qrNode)` — `onlyDAO`: con la DAO ya desplegada requiere una propuesta votada y ejecutada
 4. `EnergyToken(qrNode)`
-5. `SolarGenerationMock`
-6. `EnergyMarket`
+5. `SolarGenerationMock(energyToken)` y `EnergyToken.setGenerator(solarGenerationMock)`
+6. `EnergyMarket(energyToken, communityCredit)`
 
-Después del deploy hay que actualizar las direcciones en `frontend/contracts.js`.
+Después del deploy hay que actualizar las direcciones en `frontend/contracts.js`. El orden completo,
+con `GreenCertificate` y `CommunityCredit`, está en la sección 11.1 del README.

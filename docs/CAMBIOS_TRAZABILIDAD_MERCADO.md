@@ -43,8 +43,10 @@ no en los eventos. Es la decisión que ya se había tomado para el certificado v
    marketSummary(address) ──► dashboard en una sola llamada
 ```
 
-> Estado: el contrato fue escrito pero **no compilado ni probado** (se compila en Remix, igual que el
-> resto del proyecto).
+> Estado: **desplegado en Sepolia**, en la misma tanda que el dripping trazable
+> ([CAMBIOS_DRIPPING_CERTIFICADOS.md](CAMBIOS_DRIPPING_CERTIFICADOS.md)). La dirección vigente de
+> `EnergyMarket` está en [`frontend/contracts.js`](../frontend/contracts.js) y en la sección 11 del
+> README. Se compiló en Remix, igual que el resto del proyecto; no hay tests automatizados.
 
 ## 2. Cambios por contrato
 
@@ -137,11 +139,11 @@ para no acoplar el mercado a una implementación concreta: cualquier token que e
 **Solo se redespliega `EnergyMarket`.** No hay cascada: ningún contrato lo referencia on-chain, la
 única dependencia es `frontend/contracts.js`.
 
-1. `EnergyMarket(energyToken, communityCredit)` — las mismas direcciones que ya están en uso
+1. `EnergyMarket(energyToken, communityCredit)` — con las direcciones vigentes de ambos tokens
 
 `EnergyMarket` ya estaba marcado como *"hay que redeployarlo"* en `CAMBIOS_DRIPPING_CERTIFICADOS.md`
-(porque guarda el token como `immutable` y el token cambia). **Conviene hacer los dos cambios en el
-mismo deploy** y no en dos migraciones separadas.
+(porque guarda el token como `immutable` y el token cambia). **Los dos cambios se desplegaron en la
+misma tanda**, no en dos migraciones separadas.
 
 ### Qué se pierde en esta migración
 
@@ -150,22 +152,30 @@ mismo deploy** y no en dos migraciones separadas.
 | Ofertas activas del mercado anterior | Contrato nuevo: los kWh quedan en escrow en la dirección vieja |
 | Historial de compras anterior | Nunca existió en storage; solo quedan los logs del contrato viejo |
 
-> Los kWh atrapados en el market viejo se recuperan llamando `cancelListing(id)` sobre la dirección
-> anterior desde Remix, con la wallet del vendedor. **Esto solo tiene sentido si este cambio se
-> despliega solo.** Si se hace junto con el redeploy del dripping (que cambia `EnergyToken`), los kWh
-> recuperados son del token viejo y quedan igual sin valor para la dApp: no vale la pena el gas.
+> Los kWh atrapados en el market viejo se recuperarían llamando `cancelListing(id)` sobre la
+> dirección anterior desde Remix, con la wallet del vendedor. **Eso solo tenía sentido si este cambio
+> se desplegaba solo.** Como se hizo junto con el redeploy del dripping (que cambia `EnergyToken`),
+> los kWh recuperados son del token viejo y quedan igual sin valor para la dApp: no vale la pena el
+> gas.
 
 ## 4. Cambios en el frontend
 
 - **`contracts.js`**: `ABI.EnergyMarket` se reescribe entero — `listings` con los 11 campos nuevos,
   `trades`, `getTrade`, los índices, `listingTrace`, `marketSummary`, `activeListingIds`, los
-  acumulados y los 4 eventos. La dirección queda marcada `TODO redeploy`.
+  acumulados y los 4 eventos. La dirección ya apunta al contrato redesplegado.
   `SECTION_CONTRACTS.energy` ya incluía `EnergyMarket`: no hizo falta tocarlo.
 - **`modules/energy.js`**: se agrega la sección **"Historial del mercado"**, una tabla con una fila por
   compra más las ofertas que todavía no tuvieron ventas (para que una oferta cancelada o sin
   compradores no quede invisible). Columnas: #, oferta, tipo, vendedor, comprador, kWh, precio/kWh,
   total, fecha, estado de la oferta y **origen**. Se suma también un bloque de métricas
   "Mi actividad en el mercado" alimentado por `marketSummary`.
+
+  En la tabla de ofertas activas, el campo de cantidad a comprar se valida antes de firmar: exige un
+  entero de al menos 1 kWh que no supere lo que le queda a la oferta, y mientras no lo cumpla deja el
+  botón **Comprar** deshabilitado con el motivo al lado. Al apretar Comprar se relee `listings(id)`
+  de la cadena, porque otra compra pudo haber vaciado la oferta desde que se renderizó la tabla; si
+  cambió, se avisa y se refresca el panel en vez de mandar una transacción condenada a revertir con
+  `Invalid amount` o `Listing not active`.
 
   Los filtros siguen el patrón de `dao.js` (estado a nivel módulo + contadores en las etiquetas),
   no el de `services.js`, porque el panel de energía se renderiza entero desde JS y no tiene markup
@@ -177,11 +187,10 @@ mismo deploy** y no en dos migraciones separadas.
   | Alcance (mías / todas) | Es el único que **relee la cadena**: con "mías" usa `tradesOfSeller` + `tradesOfBuyer`; con "todas" barre `tradeCount()` |
   | Rol (vendí / compré) | Client-side |
   | Estado de la oferta | Client-side, con contadores por estado en las etiquetas del select |
-  | Contraparte | Substring case-insensitive sobre la address de la otra parte |
   | Desde / hasta | Contra el `timestamp` on-chain de la operación |
 
-  Rol, estado, contraparte y fechas hacen un **re-render local de la tabla** en vez de volver a leer la
-  cadena: así escribir en el campo de contraparte no pierde el foco.
+  Rol, estado y fechas hacen un **re-render local de la tabla** en vez de volver a leer la cadena,
+  así que cambiar un filtro no cuesta ni una llamada RPC ni pierde el estado del resto del panel.
 - **`main.js`**: `activateTab` ahora también re-renderiza la pestaña de energía. Sin esto, el historial
   solo se actualizaba después de una transacción propia y las compras de terceros no aparecían.
 - **`transactions.js`**: se agregan al diccionario los `require` del mercado, incluido el nuevo
