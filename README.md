@@ -1,5 +1,7 @@
 # TP Final Blockchain: Plataforma Descentralizada de Servicios y Energía Comunitaria
 
+https://chain-a-town.netlify.app/
+
 > **Estado actual:** DApp funcional desplegada en **Sepolia Testnet**. Los nueve contratos del ecosistema están escritos y desplegados, y el frontend cubre los seis módulos (Energía, Propuestas y Votación, Certificados, Comprar CCREDIT, Servicios Barriales y Espacios y Herramientas Comunes) más el panel de Inspector, que solo se muestra a las wallets con `INSPECTOR_ROLE`.
 
 ## 1. Visión General del Proyecto
