@@ -1,7 +1,6 @@
 // ÚNICO lugar a tocar después de cada deploy en Remix: pegar las direcciones.
 export const CONFIG = {
   chainId: 11155111, // 11155111 = Sepolia
-  reservationEventsFromBlock: 12204547, // Bloque de deploy de SharedAssetNFT en Sepolia; actualizar al redeployar.
 };
 
 export const ADDRESSES = {
@@ -14,7 +13,7 @@ export const ADDRESSES = {
   CommunityDAO: "0x3C8e801C881CB910B702B05955022817B5FF2318",
   GreenCertificate: "0x667FD8fb0d4B4a59D051bC38EE26913E3211353B",
   CommunityCredit: "0xF96dBE20f9523f88AC4A0556136E9F40871b3727",
-  SharedAssetNFT: "0x1FAef542473B2caee230ef20ac261F9ecBE4612C",
+  SharedAssetNFT: "0xA9A79035aa9C42ed39afC37FA9f31Dbb61Ad3698",
 };
 
 // ABIs de los contratos: la superficie pública que la dApp consume, más las lecturas y funciones
@@ -154,6 +153,10 @@ export const ABI = {
     "function completeReservation(uint256 assetId,uint256 slotId)",
     "function getReservation(uint256 assetId,uint256 slotId) view returns ((address reserver,uint256 slotId,uint256 assetId,bool completed))",
     "function isSlotAvailable(uint256 assetId,uint256 slotId) view returns (bool)",
+    "function reservationRecordCount() view returns (uint256)",
+    "function reservationRecordCountOf(address reserver) view returns (uint256)",
+    "function getReservationRecords(uint256 offset,uint256 limit) view returns ((uint256 id,uint256 assetId,uint256 slotId,address reserver,uint8 status,uint256 createdAt,uint256 closedAt)[])",
+    "function getReservationRecordsOf(address reserver,uint256 offset,uint256 limit) view returns ((uint256 id,uint256 assetId,uint256 slotId,address reserver,uint8 status,uint256 createdAt,uint256 closedAt)[])",
     "function uri(uint256 assetId) view returns (string)",
     "event AssetCreated(uint256 indexed assetId,uint8 indexed assetType,bytes32 indexed deviceHash,string assetUri,uint256 slotDuration)",
     "event AssetReserved(uint256 indexed assetId,uint256 indexed slotId,address indexed reserver)",

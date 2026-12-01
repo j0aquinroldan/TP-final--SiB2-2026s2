@@ -199,7 +199,7 @@ Es el bootstrap de la sección 11.1 del README (que ya incorpora estos pasos), c
 7. `SharedAssetNFT(nuevaDAO, nuevoAccessManager)`.
 8. Actualizar en [frontend/contracts.js](../frontend/contracts.js) las direcciones de
    `AccessManager`, `CommunityDAO`, `QRVerificationNode` y `SharedAssetNFT`, y
-   `CONFIG.reservationEventsFromBlock` con el bloque de deploy del nuevo `SharedAssetNFT`.
+   las direcciones del nuevo `SharedAssetNFT` (ya no hay bloque de inicio de eventos).
 
 > Si se quisiera evitar el redeploy del AccessManager —y por lo tanto toda la cascada—, habría que
 > resignar `revokeInspector()` y quedarse solo con el cambio de quórum en la DAO. En ese caso

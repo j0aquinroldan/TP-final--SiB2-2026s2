@@ -5,7 +5,7 @@ import { renderSectionContractsFooter } from "./contractLinks.js";
 import { initDAOModule } from "./dao.js";
 
 const REFRESH_INTERVAL_MS = 5000;
-const MAX_LOG_BLOCK_SPAN = 9000;
+const RECORDS_PAGE_SIZE = 100;
 const ASSET_QR_TYPE = "shared-asset";
 const ASSET_QR_VERSION = 1;
 const ZERO_ADDRESS = ethers.ZeroAddress;
@@ -16,32 +16,78 @@ let selectedAssetId = null;
 let scanner = null;
 let scannerHandled = false;
 const selectedSlotDates = new Map();
-let eventCacheIdentity = "";
-let nextEventScanBlock = null;
-const reservationEventSlots = new Map();
 const reservationTimeElements = new Map();
+// Filtros del historial (mismo esquema que services.js)
+let historyScope = "mine";      // "mine" | "all"
+let historyStatusFilter = "all"; // "all" | "reserved" | "inprogress" | "finished" | "completed" | "cancelled"
+let historyAssetFilter = "all";  // "all" | id de activo
+let historyFrom = "";            // yyyy-mm-dd
+let historyTo = "";
+let lastHistoryData = null;      // { records, assets, timestamp } del último refresco
+const STATUS_LABELS = {
+    reserved: "Reservada",
+    inprogress: "En curso",
+    finished: "Finalizada",
+    completed: "Completada",
+    cancelled: "Cancelada",
+};
 
-function formatReservationHistoryError(error) {
-    const details = [
-        error?.message,
-        error?.shortMessage,
-        error?.info?.error?.message,
-        error?.error?.message,
-    ].filter(Boolean).join(" ");
-    if (/range\s+\d+\s+exceeds limit of 10000/i.test(details)) {
-        return "El proveedor RPC rechazó la consulta del historial por su límite de rango. Verificá el bloque de inicio configurado o intentá con otro proveedor RPC.";
-    }
+const STATUS_CLASS_BY_LABEL = Object.fromEntries(Object.entries(STATUS_LABELS).map(([k, v]) => [v, k]));
+
+function statusBadge(label) {
+    const badge = document.createElement("span");
+    badge.className = `status-badge status-${STATUS_CLASS_BY_LABEL[label] || "reserved"}`;
+    badge.textContent = label;
+    return badge;
+}
+
+function formatReservationHistoryError() {
     return "No se pudo consultar el historial de reservas en la red. Revisá la conexión e intentá nuevamente.";
 }
 
-async function queryReservationEvents(fromBlock, toBlock, filter) {
-    const events = [];
-    for (let startBlock = fromBlock; startBlock <= toBlock; startBlock += MAX_LOG_BLOCK_SPAN) {
-        const endBlock = Math.min(startBlock + MAX_LOG_BLOCK_SPAN - 1, toBlock);
-        const rangeEvents = await state.contracts.SharedAssetNFT.queryFilter(filter, startBlock, endBlock);
-        events.push(...rangeEvents);
+function recordFromTuple(raw) {
+    return {
+        id: Number(raw.id),
+        assetId: Number(raw.assetId),
+        slotId: Number(raw.slotId),
+        reserver: raw.reserver,
+        contractStatus: Number(raw.status), // 0 Reserved, 1 Completed, 2 Cancelled
+        createdAt: Number(raw.createdAt),
+        closedAt: Number(raw.closedAt),
+    };
+}
+
+async function loadAllPages(fetchPage, total) {
+    const records = [];
+    for (let offset = 0; offset < total; offset += RECORDS_PAGE_SIZE) {
+        const page = await fetchPage(offset, RECORDS_PAGE_SIZE);
+        records.push(...page.map(recordFromTuple));
     }
-    return events;
+    return records;
+}
+
+async function loadMyRecords() {
+    if (!state.account) return [];
+    const contract = state.contracts.SharedAssetNFT;
+    const total = Number(await contract.reservationRecordCountOf(state.account));
+    return loadAllPages((offset, limit) => contract.getReservationRecordsOf(state.account, offset, limit), total);
+}
+
+async function loadAllRecords() {
+    const contract = state.contracts.SharedAssetNFT;
+    const total = Number(await contract.reservationRecordCount());
+    return loadAllPages((offset, limit) => contract.getReservationRecords(offset, limit), total);
+}
+
+/// Estado visible de un registro. Reservada/En curso/Finalizada dependen de la hora, por eso se derivan acá.
+function derivedStatus(record, asset, timestamp) {
+    if (record.contractStatus === 2) return "cancelled";
+    if (record.contractStatus === 1) return "completed";
+    if (!asset) return "reserved";
+    const start = record.slotId * asset.duration;
+    const end = (record.slotId + 1) * asset.duration;
+    if (timestamp < start) return "reserved";
+    return timestamp < end ? "inprogress" : "finished";
 }
 
 function formatSlot(slotId, duration) {
@@ -119,11 +165,12 @@ export async function initReservationsModule(nextState) {
 
     attachCreateAssetForm();
     attachAssetQrControls();
+    setupReservationHistoryFilters();
     renderSectionContractsFooter(document.getElementById("panel-reservations"), "reservations");
 
     if (refreshTimer) clearInterval(refreshTimer);
     if (!state?.contracts?.SharedAssetNFT) {
-        assetsContainer.textContent = "Configurá la dirección nueva de SharedAssetNFT en frontend/contracts.js para ver activos y reservar.";
+        setContainerMessage(assetsContainer, "Configurá la dirección nueva de SharedAssetNFT en frontend/contracts.js para ver activos y reservar.");
         document.getElementById("my-reservations-container").textContent = "";
         document.getElementById("create-asset-proposal-status").textContent =
             state?.contracts?.CommunityDAO
@@ -134,6 +181,14 @@ export async function initReservationsModule(nextState) {
 
     await renderReservations();
     refreshTimer = setInterval(() => renderReservations(), REFRESH_INTERVAL_MS);
+}
+
+function setContainerMessage(container, text) {
+    const message = document.createElement("p");
+    message.className = "legend";
+    message.style.cssText = "grid-column: 1 / -1; margin: .75rem 0 1.5rem;";
+    message.textContent = text;
+    container.replaceChildren(message);
 }
 
 async function renderReservations() {
@@ -147,7 +202,7 @@ async function renderReservations() {
     }
 
     if (!assetsContainer.dataset.renderSignature) {
-        assetsContainer.textContent = "Cargando espacios y herramientas...";
+        setContainerMessage(assetsContainer, "Cargando espacios y herramientas...");
     }
     try {
         const [assets, timestamp, maxAdvance] = await Promise.all([
@@ -166,7 +221,7 @@ async function renderReservations() {
             delete assetsContainer.dataset.renderSignature;
             assetsContainer.replaceChildren();
             if (assetsWithCounts.length === 0) {
-                assetsContainer.textContent = "Todavía no hay espacios ni herramientas registrados.";
+                setContainerMessage(assetsContainer, "Todavía no hay espacios ni herramientas registrados.");
             } else {
                 for (const asset of assetsWithCounts) {
                     await renderAssetCard(assetsContainer, asset, timestamp, Number(maxAdvance));
@@ -176,11 +231,21 @@ async function renderReservations() {
         } else {
             await refreshSelectedSlotCards(assetsWithCounts, timestamp, Number(maxAdvance));
         }
-        await renderMyReservations(reservationsContainer, timestamp, assetsWithCounts);
+        const [myRecords, allRecords] = await Promise.all([
+            loadMyRecords(),
+            historyScope === "all" ? loadAllRecords() : Promise.resolve(null),
+        ]);
+        await renderMyReservations(reservationsContainer, timestamp, assetsWithCounts, myRecords);
+        lastHistoryData = {
+            records: historyScope === "all" ? allRecords : myRecords,
+            assets: assetsWithCounts,
+            timestamp,
+        };
+        renderReservationHistory();
     } catch (error) {
         console.error("Error al cargar los activos compartidos:", error);
         if (!assetsContainer.dataset.renderSignature) {
-            assetsContainer.textContent = `No se pudieron cargar los activos: ${error?.shortMessage || error?.message || error}`;
+            setContainerMessage(assetsContainer, `No se pudieron cargar los activos: ${error?.shortMessage || error?.message || error}`);
         }
     } finally {
         refreshing = false;
@@ -306,12 +371,11 @@ async function refreshSelectedSlotCards(assets, timestamp, maxAdvance) {
     await Promise.all(updates);
 }
 
-async function renderMyReservations(container, timestamp, assets) {
+async function renderMyReservations(container, timestamp, assets, myRecords) {
     const summary = document.getElementById("active-reservations-summary");
     if (!state.account) {
         if (container.textContent !== "Conectá tu wallet para consultar tus reservas.") {
-            container.replaceChildren();
-            container.textContent = "Conectá tu wallet para consultar tus reservas.";
+            setContainerMessage(container, "Conectá tu wallet para consultar tus reservas.");
         }
         delete container.dataset.renderSignature;
         reservationTimeElements.clear();
@@ -320,35 +384,19 @@ async function renderMyReservations(container, timestamp, assets) {
 
     try {
         const identity = `${state.contracts.SharedAssetNFT.target.toLowerCase()}:${state.account.toLowerCase()}`;
-        if (eventCacheIdentity !== identity) {
-            eventCacheIdentity = identity;
-            nextEventScanBlock = Number(CONFIG.reservationEventsFromBlock);
-            reservationEventSlots.clear();
+        if (container.dataset.identity !== identity) {
+            container.dataset.identity = identity;
             delete container.dataset.renderSignature;
             reservationTimeElements.clear();
-        }
-        const latestBlock = await state.provider.getBlockNumber();
-        if (nextEventScanBlock <= latestBlock) {
-            const filter = state.contracts.SharedAssetNFT.filters.AssetReserved(null, null, state.account);
-            const events = await queryReservationEvents(
-                nextEventScanBlock,
-                latestBlock,
-                filter
-            );
-            for (const event of events) {
-                const assetId = Number(event.args.assetId);
-                const slotId = Number(event.args.slotId);
-                reservationEventSlots.set(`${assetId}:${slotId}`, { assetId, slotId });
-            }
-            nextEventScanBlock = latestBlock + 1;
         }
 
         const assetById = new Map(assets.map((asset) => [asset.id, asset]));
         const reservations = [];
-        for (const { assetId, slotId } of reservationEventSlots.values()) {
-            const raw = await state.contracts.SharedAssetNFT.getReservation(assetId, slotId);
-            const reservation = raw.reserver ? raw : raw[0];
-            if (!reservation || reservation.reserver === ZERO_ADDRESS) continue;
+        for (const record of myRecords) {
+            // Las canceladas solo aparecen en el historial.
+            if (record.contractStatus === 2) continue;
+            const { assetId, slotId } = record;
+            const reservation = { completed: record.contractStatus === 1 };
 
             const asset = assetById.get(assetId);
             if (!asset) continue;
@@ -393,7 +441,7 @@ async function renderMyReservations(container, timestamp, assets) {
             container.replaceChildren();
             reservationTimeElements.clear();
             if (reservations.length === 0) {
-                container.textContent = "No hay reservas vigentes ni completadas para esta wallet.";
+                setContainerMessage(container, "No hay reservas vigentes ni completadas para esta wallet.");
             } else {
                 for (const reservation of reservations) {
                     const card = document.createElement("article");
@@ -401,8 +449,9 @@ async function renderMyReservations(container, timestamp, assets) {
                     card.dataset.reservationKey = reservation.key;
                     const title = document.createElement("h4");
                     title.textContent = reservation.title;
+                    card.classList.add("reservation-card");
                     const stateLine = document.createElement("p");
-                    stateLine.textContent = `Estado: ${reservation.status}`;
+                    stateLine.appendChild(statusBadge(reservation.status));
                     const timeLine = document.createElement("p");
                     timeLine.className = "legend";
                     timeLine.textContent = reservation.timeLabel;
@@ -432,10 +481,155 @@ async function renderMyReservations(container, timestamp, assets) {
         console.error("Error al consultar el historial de reservas:", error);
         const message = formatReservationHistoryError(error);
         if (!container.dataset.renderSignature && container.textContent !== message) {
-            container.textContent = message;
+            setContainerMessage(container, message);
         }
         if (summary && summary.textContent !== message) summary.textContent = message;
     }
+}
+
+function setupReservationHistoryFilters() {
+    const btnMine = document.getElementById("filter-my-reservations");
+    const btnAll = document.getElementById("filter-all-reservations");
+    const statusSelect = document.getElementById("filter-reservation-status");
+    const assetSelect = document.getElementById("filter-reservation-asset");
+    const fromInput = document.getElementById("filter-reservation-from");
+    const toInput = document.getElementById("filter-reservation-to");
+
+    const setScope = (scope) => async () => {
+        historyScope = scope;
+        btnMine?.classList.toggle("active", scope === "mine");
+        btnAll?.classList.toggle("active", scope === "all");
+        lastHistoryData = null;
+        renderReservationHistory();
+        await renderReservations();
+    };
+    const bind = (element, event, handler) => {
+        if (!element || element.dataset.listenerAttached) return;
+        element.dataset.listenerAttached = "true";
+        element.addEventListener(event, handler);
+    };
+    bind(btnMine, "click", setScope("mine"));
+    bind(btnAll, "click", setScope("all"));
+    // Cambiar un filtro no consulta la red: solo vuelve a dibujar los datos ya cargados.
+    bind(statusSelect, "change", (e) => { historyStatusFilter = e.target.value; renderReservationHistory(); });
+    bind(assetSelect, "change", (e) => { historyAssetFilter = e.target.value; renderReservationHistory(); });
+    bind(fromInput, "change", (e) => { historyFrom = e.target.value; renderReservationHistory(); });
+    bind(toInput, "change", (e) => { historyTo = e.target.value; renderReservationHistory(); });
+}
+
+function shortAddress(address) {
+    return address && address !== ZERO_ADDRESS ? `${address.slice(0, 6)}...${address.slice(-4)}` : "-";
+}
+
+function formatDateTime(timestamp) {
+    return timestamp ? new Date(timestamp * 1000).toLocaleString() : "-";
+}
+
+/// Convierte un yyyy-mm-dd del input en un timestamp local (inicio o fin del día).
+function dayBoundary(value, endOfDay) {
+    if (!value) return null;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = endOfDay ? new Date(year, month - 1, day, 23, 59, 59) : new Date(year, month - 1, day, 0, 0, 0);
+    return Math.floor(date.getTime() / 1000);
+}
+
+function syncHistoryAssetOptions(assets) {
+    const select = document.getElementById("filter-reservation-asset");
+    if (!select) return;
+    const signature = JSON.stringify(assets.map((asset) => [asset.id, asset.name]));
+    if (select.dataset.signature === signature) return;
+    select.dataset.signature = signature;
+    select.replaceChildren(new Option("Todos los activos", "all"));
+    for (const asset of assets) select.add(new Option(`#${asset.id} · ${asset.name}`, String(asset.id)));
+    select.value = assets.some((asset) => String(asset.id) === historyAssetFilter) ? historyAssetFilter : "all";
+    if (select.value === "all") historyAssetFilter = "all";
+}
+
+function renderReservationHistory() {
+    const body = document.getElementById("reservation-history-body");
+    const counter = document.getElementById("reservation-history-count");
+    if (!body) return;
+
+    const emptyRow = (text) => {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 8;
+        cell.style.textAlign = "center";
+        cell.style.color = "#64748b";
+        cell.textContent = text;
+        row.appendChild(cell);
+        body.replaceChildren(row);
+    };
+
+    if (!state?.account && historyScope === "mine") {
+        if (counter) counter.textContent = "";
+        emptyRow("Conectá tu wallet para consultar tus reservas.");
+        return;
+    }
+    if (!lastHistoryData) {
+        if (counter) counter.textContent = "";
+        emptyRow("Cargando historial...");
+        return;
+    }
+
+    const { records, assets, timestamp } = lastHistoryData;
+    syncHistoryAssetOptions(assets);
+    const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+    const from = dayBoundary(historyFrom, false);
+    const to = dayBoundary(historyTo, true);
+
+    const rows = records
+        .map((record) => {
+            const asset = assetById.get(record.assetId);
+            return { record, asset, status: derivedStatus(record, asset, timestamp) };
+        })
+        .filter(({ record, status }) =>
+            (historyStatusFilter === "all" || status === historyStatusFilter) &&
+            (historyAssetFilter === "all" || String(record.assetId) === historyAssetFilter) &&
+            (from === null || record.createdAt >= from) &&
+            (to === null || record.createdAt <= to))
+        .sort((a, b) => b.record.id - a.record.id);
+
+    if (counter) counter.textContent = `Mostrando ${rows.length} de ${records.length} reservas.`;
+    if (rows.length === 0) {
+        emptyRow(records.length === 0
+            ? "No hay reservas registradas todavía."
+            : "Ninguna reserva coincide con los filtros elegidos.");
+        return;
+    }
+
+    const me = state.account?.toLowerCase();
+    const fragment = document.createDocumentFragment();
+    for (const { record, asset, status } of rows) {
+        const row = document.createElement("tr");
+        const mine = me && record.reserver.toLowerCase() === me;
+        const cells = [
+            String(record.id),
+            asset ? `${asset.name} (#${asset.id})` : `Activo #${record.assetId}`,
+            asset ? formatSlot(record.slotId, asset.duration) : `Slot ${record.slotId}`,
+            `${shortAddress(record.reserver)}${mine ? " (Vos)" : ""}`,
+            STATUS_LABELS[status],
+            formatDateTime(record.createdAt),
+            formatDateTime(record.closedAt),
+        ];
+        for (const text of cells) {
+            const cell = document.createElement("td");
+            if (text === STATUS_LABELS[status]) cell.appendChild(statusBadge(text));
+            else cell.textContent = text;
+            row.appendChild(cell);
+        }
+        const actionCell = document.createElement("td");
+        if (mine && asset) {
+            if (status === "reserved") {
+                addReservationAction(actionCell, "Cancelar", "cancelReservation", record.assetId, record.slotId);
+            } else if (status === "inprogress") {
+                addReservationAction(actionCell, "Completar", "completeReservation", record.assetId, record.slotId);
+            }
+        }
+        row.appendChild(actionCell);
+        fragment.appendChild(row);
+    }
+    body.replaceChildren(fragment);
 }
 
 function attachAssetQrControls() {
